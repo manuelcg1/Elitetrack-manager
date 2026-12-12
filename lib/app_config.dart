@@ -32,6 +32,12 @@ class AppConfig {
     defaultValue: '© OpenStreetMap',
   );
 
+  /// Contacto de soporte de EliteTrack (pantalla "Ayuda y soporte").
+  static const supportPhone = '51957262087';
+  static const supportPhoneLabel = '+51 957 262 087';
+  static const supportEmail = 'contacto@elitetrack.site';
+  static const supportWeb = 'https://app.elitetrack.site/';
+
   static Uri get serverUri {
     final uri = Uri.parse(serverUrl);
     final normalizedPath = uri.path.endsWith('/') ? uri.path : '${uri.path}/';

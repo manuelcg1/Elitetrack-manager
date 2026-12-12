@@ -131,6 +131,7 @@ void main() {
     'vehiculos': () => const VehiclesScreen(),
     'alertas': () => const AlertsScreen(),
     'mas': () => const MoreScreen(),
+    'soporte': () => const SupportScreen(),
     'inicio': () => const Scaffold(body: DashboardScreen()),
     'detalle': () => const VehicleScreen(deviceId: 3),
     'mapa': () => const Scaffold(body: LiveMapScreen()),

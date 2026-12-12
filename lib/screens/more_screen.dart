@@ -1,6 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:elite_track/app_config.dart';
 import 'package:elite_track/fleet.dart';
@@ -127,11 +128,13 @@ class MoreScreen extends StatelessWidget {
               _Item(BrandIcons.settings, 'Administración', 'Usuarios, geocercas y configuración',
                   () => _push(context, const WebScreen(title: 'Administración')),
                   tag: 'Según permiso'),
+            _Item(BrandIcons.help, 'Ayuda y soporte', 'WhatsApp, llamada, correo y web',
+                () => _push(context, const SupportScreen())),
             _Item(BrandIcons.info, 'Acerca de', 'Versión y licencias', () {
               showAboutDialog(
                 context: context,
                 applicationName: AppConfig.name,
-                applicationVersion: '1.1.0',
+                applicationVersion: '1.1.1',
                 applicationIcon: const EliteLogo(size: 48),
                 applicationLegalese: 'Basada en Traccar Manager (Apache License 2.0).\n'
                     'Copyright Anton Tananaev y colaboradores.\n'
@@ -153,7 +156,7 @@ class MoreScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Center(
-            child: Text('${AppConfig.name} 1.1.0 · ${TraccarApi.instance.baseUri.host}',
+            child: Text('${AppConfig.name} 1.1.1 · ${TraccarApi.instance.baseUri.host}',
                 style: const TextStyle(fontSize: 12, color: Brand.muted)),
           ),
         ],
@@ -340,4 +343,108 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
       ),
     );
   }
+}
+
+/// Ayuda y soporte: canales de contacto de EliteTrack.
+class SupportScreen extends StatelessWidget {
+  const SupportScreen({super.key});
+
+  Future<void> _open(Uri uri) async {
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok) showMessage('No se encontró una app para abrir este contacto');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = TraccarApi.instance.user;
+    final hello = Uri.encodeComponent(
+        'Hola EliteTrack, necesito ayuda con la app.${user == null ? '' : ' Usuario: ${user.email}'}');
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ayuda y soporte')),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.of(context).padding.bottom),
+        children: [
+          BrandCard(
+            color: Brand.navy,
+            padding: const EdgeInsets.all(18),
+            child: Row(children: [
+              const EliteLogo(size: 52),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('¿Cómo te ayudamos?', style: Brand.title(19, color: Colors.white)),
+                  const SizedBox(height: 4),
+                  const Text('Escríbenos o llámanos y el equipo de EliteTrack te atiende.',
+                      style: TextStyle(fontSize: 13, color: Brand.onNavyMuted, height: 1.35)),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          _contact(
+            icon: BrandIcons.chat,
+            title: 'WhatsApp',
+            value: AppConfig.supportPhoneLabel,
+            color: Brand.greenDark,
+            tint: Brand.movingTint,
+            highlight: true,
+            onTap: () => _open(Uri.parse('https://wa.me/${AppConfig.supportPhone}?text=$hello')),
+          ),
+          const SizedBox(height: 10),
+          _contact(
+            icon: BrandIcons.phone,
+            title: 'Llamar',
+            value: AppConfig.supportPhoneLabel,
+            onTap: () => _open(Uri.parse('tel:+${AppConfig.supportPhone}')),
+          ),
+          const SizedBox(height: 10),
+          _contact(
+            icon: BrandIcons.mail,
+            title: 'Correo',
+            value: AppConfig.supportEmail,
+            onTap: () => _open(Uri(
+              scheme: 'mailto',
+              path: AppConfig.supportEmail,
+              query: 'subject=${Uri.encodeComponent('Soporte app EliteTrack')}',
+            )),
+          ),
+          const SizedBox(height: 10),
+          _contact(
+            icon: BrandIcons.globe,
+            title: 'Plataforma web',
+            value: Uri.parse(AppConfig.supportWeb).host,
+            onTap: () => _open(Uri.parse(AppConfig.supportWeb)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _contact({
+    required BrandIcons icon,
+    required String title,
+    required String value,
+    required VoidCallback onTap,
+    Color color = Brand.navy,
+    Color tint = Brand.soft,
+    bool highlight = false,
+  }) =>
+      BrandCard(
+        radius: 16,
+        shadow: highlight,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        onTap: onTap,
+        child: Row(children: [
+          IconTile(icon, size: 44, color: color, background: tint),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(value, style: const TextStyle(fontSize: 13, color: Brand.muted)),
+            ]),
+          ),
+          BrandIcon(BrandIcons.external, size: 18, color: highlight ? Brand.greenDark : Brand.muted),
+        ]),
+      );
 }
