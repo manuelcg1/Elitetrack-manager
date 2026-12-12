@@ -66,11 +66,11 @@ El `upload-keystore.jks` / `key.properties` anterior no se tocó; si existe
 
 ## Sonido y logo
 
-- Sonido: `android/app/src/main/res/raw/alerta_elitetrack.wav` es **PROVISIONAL** (dos tonos
-  generados). Para poner el de la empresa: borrar ese archivo y copiar el definitivo como
-  `alerta_elitetrack.mp3` u `.ogg` (corto, 1–3 s, minúsculas, sin espacios), compilar y en
-  los teléfonos de prueba **desinstalar y volver a instalar** (Android fija el sonido del
-  canal la primera vez que se crea).
+- Sonido: `android/app/src/main/res/raw/alerta_elitetrack.mp3` (≈2,4 s, "New Notification 051"
+  de Universfield en Pixabay, licencia de Pixabay: uso comercial sin atribución). Para
+  cambiarlo: reemplazar ese archivo (mismo nombre, minúsculas, sin espacios), compilar y en
+  los teléfonos **desinstalar y volver a instalar** (Android fija el sonido del canal la
+  primera vez que se crea).
 - Ícono de notificación: `res/drawable/ic_stat_notify.xml` es una silueta provisional (anillo
   con "ET"). Android exige una figura blanca sobre transparente; si la empresa entrega una
   versión monocroma del logo, se reemplaza.
