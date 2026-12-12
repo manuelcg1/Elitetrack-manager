@@ -35,7 +35,7 @@
             android:resource="@drawable/ic_stat_notify" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/elitetrack_green" />
+            android:resource="@color/elitetrack_accent" />
         <!-- Canal con el sonido de la empresa. Debe coincidir con
              notificator.firebase.androidChannel del servidor y con lib/push_service.dart. -->
         <meta-data

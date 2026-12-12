@@ -262,6 +262,41 @@ class TraccarApi {
     return data.first as Map<String, dynamic>;
   }
 
+  /// Geocercas asignadas al usuario.
+  Future<List<Geofence>> geofences() async {
+    final data = await _getJson('api/geofences') as List;
+    return data.map((e) => Geofence(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Alertas (notificaciones) del usuario; con [deviceId] o [groupId], las
+  /// vinculadas a ese vehículo o grupo.
+  Future<List<NotificationRule>> notificationRules({int? deviceId, int? groupId}) async {
+    final data = await _getJson('api/notifications', {
+      if (deviceId != null) 'deviceId': '$deviceId',
+      if (groupId != null) 'groupId': '$groupId',
+    }) as List;
+    return data.map((e) => NotificationRule(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Comandos guardados en la plataforma que el equipo de este vehículo admite.
+  Future<List<SavedCommand>> savedCommands(int deviceId) async {
+    final data = await _getJson('api/commands/send', {'deviceId': '$deviceId'}) as List;
+    return data.map((e) => SavedCommand(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Envía un comando guardado. Devuelve true si quedó en cola (equipo
+  /// desconectado) y false si se envió al momento.
+  Future<bool> sendSavedCommand(int deviceId, SavedCommand command) async {
+    final response = await _send(() => _client.post(
+          _uri('api/commands/send'),
+          headers: _headers(json: true),
+          body: jsonEncode({'id': command.id, 'deviceId': deviceId}),
+        ));
+    if (response.statusCode == 202) return true;
+    if (response.statusCode != 200) throw _error(response);
+    return false;
+  }
+
   /// Datos públicos del servidor (por ejemplo, si puede enviar correos).
   Future<Map<String, dynamic>> server() async =>
       await _getJson('api/server') as Map<String, dynamic>;

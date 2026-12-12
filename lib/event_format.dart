@@ -94,3 +94,12 @@ String eventTitle(TraccarEvent event) {
 
 bool isCritical(TraccarEvent event) =>
     event.type == 'alarm' || event.type == 'deviceOverspeed';
+
+/// Nombres que se muestran para una alerta configurada en la plataforma.
+List<String> ruleNames(NotificationRule rule) {
+  if (rule.type == 'alarm') {
+    if (rule.alarms.isEmpty) return ['Alarmas'];
+    return rule.alarms.map(alarmName).toList();
+  }
+  return [_eventNames[rule.type] ?? rule.type];
+}

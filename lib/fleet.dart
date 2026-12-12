@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/io.dart';
 
 import 'package:elite_track/event_format.dart';
@@ -123,6 +124,18 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
   List<AlertItem> todayAlerts = [];
   bool loaded = false;
   bool alertsFromPhone = false;
+
+  /// Geocercas asignadas al usuario y cuáles se muestran en el mapa.
+  List<Geofence> geofences = [];
+  bool geofencesVisible = true;
+  Set<int> hiddenGeofences = {};
+
+  /// Alertas configuradas en la plataforma: las generales del usuario
+  /// ("todos los dispositivos") y las vinculadas a cada vehículo o grupo.
+  /// null = aún no cargadas (o no se pudieron cargar): no se filtra.
+  List<NotificationRule>? _alwaysRules;
+  Map<int, List<NotificationRule>> _deviceRules = {};
+  DateTime? _rulesLoaded;
   String? error;
   DateTime? lastUpdate;
 
@@ -175,6 +188,10 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     devices = {};
     positions = {};
     todayAlerts = [];
+    geofences = [];
+    _alwaysRules = null;
+    _deviceRules = {};
+    _rulesLoaded = null;
     loaded = false;
   }
 
@@ -200,9 +217,115 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       error = 'Sin conexión con el servidor';
     }
+    await Future.wait([_loadRules(), _loadGeofences()]);
     await loadAlerts(notify: false);
     loaded = true;
     notifyListeners();
+  }
+
+  // ── Alertas configuradas ──────────────────────────────
+
+  bool get rulesLoaded => _alwaysRules != null;
+
+  List<NotificationRule> rulesFor(int deviceId) =>
+      [...?_alwaysRules, ...?_deviceRules[deviceId]];
+
+  /// true si el evento corresponde a una alerta configurada para su vehículo.
+  bool isConfigured(TraccarEvent e) =>
+      !rulesLoaded || rulesFor(e.deviceId).any((r) => r.matches(e));
+
+  /// Nombres de los tipos configurados (para el vehículo o para todos).
+  List<String> configuredTypes({int? deviceId}) {
+    final rules = deviceId != null
+        ? rulesFor(deviceId)
+        : [...?_alwaysRules, for (final list in _deviceRules.values) ...list];
+    final names = <String>{};
+    for (final r in rules) {
+      names.addAll(ruleNames(r));
+    }
+    return names.toList()..sort();
+  }
+
+  Future<void> _loadRules() async {
+    if (_rulesLoaded != null &&
+        DateTime.now().difference(_rulesLoaded!) < const Duration(minutes: 30)) {
+      return;
+    }
+    try {
+      final all = await _api.notificationRules();
+      final always = all.where((r) => r.always).toList();
+      final linked = all.where((r) => !r.always).toList();
+      final perDevice = <int, List<NotificationRule>>{};
+      if (linked.isNotEmpty) {
+        final groupRules = <int, List<NotificationRule>>{};
+        final groups = devices.values.map((d) => d.groupId).where((g) => g > 0).toSet();
+        Future<void> batch<T>(Iterable<T> items, Future<void> Function(T) task) async {
+          final list = items.toList();
+          for (var i = 0; i < list.length; i += 6) {
+            await Future.wait(list.skip(i).take(6).map(task));
+          }
+        }
+
+        await batch<int>(groups, (g) async {
+          groupRules[g] = await _api.notificationRules(groupId: g);
+        });
+        await batch<Device>(devices.values, (d) async {
+          perDevice[d.id] = [
+            ...await _api.notificationRules(deviceId: d.id),
+            ...?groupRules[d.groupId],
+          ];
+        });
+      }
+      _alwaysRules = always;
+      _deviceRules = perDevice;
+      _rulesLoaded = DateTime.now();
+    } catch (_) {
+      // Sin la lista de alertas configuradas no se filtra.
+    }
+  }
+
+  // ── Geocercas ─────────────────────────────────────────
+
+  static const _geoVisibleKey = 'geofences_visible';
+  static const _geoHiddenKey = 'geofences_hidden';
+
+  Future<void> _loadGeofences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      geofencesVisible = prefs.getBool(_geoVisibleKey) ?? true;
+      hiddenGeofences =
+          (prefs.getStringList(_geoHiddenKey) ?? []).map(int.parse).toSet();
+      geofences = (await _api.geofences()).where((g) => g.kind != 'unknown').toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    } catch (_) {
+      // Sin acceso a geocercas: el botón no aparece.
+    }
+  }
+
+  List<Geofence> get shownGeofences => geofencesVisible
+      ? geofences.where((g) => !hiddenGeofences.contains(g.id)).toList()
+      : [];
+
+  Future<void> setGeofencesVisible(bool visible) async {
+    geofencesVisible = visible;
+    if (visible && hiddenGeofences.length == geofences.length) hiddenGeofences = {};
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_geoVisibleKey, visible);
+    await prefs.setStringList(_geoHiddenKey, hiddenGeofences.map((e) => '$e').toList());
+  }
+
+  Future<void> setGeofenceShown(int id, bool shown) async {
+    if (shown) {
+      hiddenGeofences.remove(id);
+      geofencesVisible = true;
+    } else {
+      hiddenGeofences.add(id);
+    }
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_geoVisibleKey, geofencesVisible);
+    await prefs.setStringList(_geoHiddenKey, hiddenGeofences.map((e) => '$e').toList());
   }
 
   Future<void> loadAlerts({bool notify = true}) async {
@@ -219,7 +342,10 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
       try {
         final events = await _api.eventsBetween(from, to, deviceId: deviceId);
         alertsFromPhone = false;
-        return events.map((e) => AlertItem.fromEvent(e, devices[e.deviceId]?.name)).toList();
+        return events
+            .where(isConfigured)
+            .map((e) => AlertItem.fromEvent(e, devices[e.deviceId]?.name))
+            .toList();
       } on ApiException catch (e) {
         if (!e.forbidden) rethrow;
       } catch (_) {
@@ -300,6 +426,7 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     if (events.isNotEmpty && canReports) {
       for (final e in events) {
         final event = TraccarEvent(e as Map<String, dynamic>);
+        if (!isConfigured(event)) continue;
         if (todayAlerts.any((a) => a.eventId == event.id)) continue;
         todayAlerts.insert(0, AlertItem.fromEvent(event, devices[event.deviceId]?.name));
       }

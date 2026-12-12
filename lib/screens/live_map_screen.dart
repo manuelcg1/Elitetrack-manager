@@ -11,6 +11,7 @@ import 'package:elite_track/screens/route_screen.dart';
 import 'package:elite_track/screens/vehicle_screen.dart';
 import 'package:elite_track/theme/brand.dart';
 import 'package:elite_track/widgets/fleet_map.dart';
+import 'package:elite_track/widgets/geofence_layer.dart';
 
 /// Mapa en vivo de la flota. Las posiciones llegan por el WebSocket del
 /// servidor, así que los marcadores se mueven solos.
@@ -197,6 +198,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           ),
           children: [
             brandTiles(),
+            ...geofenceLayers(_fleet.shownGeofences),
             MarkerLayer(markers: markers),
           ],
         ),
@@ -236,6 +238,10 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           right: 16,
           bottom: selected == null ? 24 : 250,
           child: Column(children: [
+            if (_fleet.geofences.isNotEmpty) ...[
+              GeofenceButton(onTap: () => showGeofenceSheet(context)),
+              const SizedBox(height: 12),
+            ],
             MapButton(
               icon: BrandIcons.crosshair,
               tooltip: 'Ver toda la flota',

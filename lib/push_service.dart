@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:ui' show Color;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -36,9 +37,11 @@ class PushRecord {
         DateTime.tryParse(json['received'] ?? '') ?? DateTime.now(),
       );
 
+  /// Admite los dos formatos del servidor: con "notification" (Android dibuja
+  /// el aviso) o solo datos (notificator.firebase.androidDataOnly).
   factory PushRecord.fromMessage(RemoteMessage message) => PushRecord(
-        message.notification?.title ?? 'EliteTrack',
-        message.notification?.body ?? '',
+        message.notification?.title ?? message.data['title']?.toString() ?? 'EliteTrack',
+        message.notification?.body ?? message.data['body']?.toString() ?? '',
         int.tryParse(message.data['eventId']?.toString() ?? ''),
         message.sentTime ?? DateTime.now(),
       );
@@ -70,12 +73,52 @@ class PushHistory {
   }
 }
 
-/// Mensajes que llegan con la app cerrada o en segundo plano: Android ya
-/// muestra la notificación (canal alertas_elitetrack); aquí solo se guarda.
-@pragma('vm:entry-point')
+/// Mensajes que llegan con la app cerrada o en segundo plano. Si traen
+/// "notification", Android ya mostró el aviso y aquí solo se guarda. Si son solo
+/// datos, la app dibuja el aviso con el logo a color.
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await PushHistory.add(PushRecord.fromMessage(message));
+  final record = PushRecord.fromMessage(message);
+  await PushHistory.add(record);
+  if (message.notification == null && message.data['title'] != null) {
+    final plugin = FlutterLocalNotificationsPlugin();
+    await plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_stat_notify'),
+      ),
+    );
+    await plugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(PushService.channel);
+    await showAlertNotification(plugin, record, message.hashCode);
+  }
+}
+
+/// Aviso de alerta con la marca: ícono pequeño en verde (Android lo dibuja de
+/// un solo color) y el logo a color a la derecha.
+Future<void> showAlertNotification(
+    FlutterLocalNotificationsPlugin plugin, PushRecord record, int id) {
+  final channel = PushService.channel;
+  return plugin.show(
+    id: id,
+    title: record.title,
+    body: record.body,
+    payload: record.eventId?.toString(),
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        channel.id,
+        channel.name,
+        channelDescription: channel.description,
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: 'ic_stat_notify',
+        color: const Color(0xFF1E8C0A),
+        largeIcon: const DrawableResourceAndroidBitmap('ic_logo_color'),
+        sound: channel.sound,
+        styleInformation: BigTextStyleInformation(record.body),
+      ),
+    ),
+  );
 }
 
 class PushService {
@@ -161,45 +204,18 @@ class PushService {
     final record = PushRecord.fromMessage(message);
     await PushHistory.add(record);
     received.value++;
-    if (message.notification == null) return;
-    await _local.show(
-      id: message.hashCode,
-      title: record.title,
-      body: record.body,
-      payload: record.eventId?.toString(),
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channel.id,
-          channel.name,
-          channelDescription: channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: 'ic_stat_notify',
-          sound: channel.sound,
-          styleInformation: BigTextStyleInformation(record.body),
-        ),
-      ),
-    );
+    if (message.notification == null && message.data['title'] == null) return;
+    await showAlertNotification(_local, record, message.hashCode);
   }
 
   /// Muestra un aviso de prueba con el canal y el sonido de la empresa.
   Future<void> testSound() async {
     await _messaging.requestPermission();
-    await _local.show(
-      id: 7001,
-      title: 'Prueba de alerta EliteTrack',
-      body: 'Así sonarán las alertas de tus vehículos.',
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channel.id,
-          channel.name,
-          channelDescription: channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: 'ic_stat_notify',
-          sound: channel.sound,
-        ),
-      ),
+    await showAlertNotification(
+      _local,
+      PushRecord('Prueba de alerta EliteTrack',
+          'Así se verán y sonarán las alertas de tus vehículos.', null, DateTime.now()),
+      7001,
     );
   }
 

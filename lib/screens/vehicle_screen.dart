@@ -13,6 +13,7 @@ import 'package:elite_track/screens/stops_screen.dart';
 import 'package:elite_track/theme/brand.dart';
 import 'package:elite_track/traccar_api.dart';
 import 'package:elite_track/widgets/alert_row.dart';
+import 'package:elite_track/widgets/engine_control.dart';
 import 'package:elite_track/widgets/fleet_map.dart';
 
 /// Detalle de un vehículo: dónde está, cómo va hoy y accesos a su recorrido,
@@ -220,6 +221,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                     )
                   else
                     AlertRow(alerts.first, showDevice: false, relativeTime: false),
+                  EngineControl(device: d, position: p),
                 ],
               ),
             ),

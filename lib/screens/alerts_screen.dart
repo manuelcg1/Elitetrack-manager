@@ -107,6 +107,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
           children: [
             _segmented(),
             const SizedBox(height: 14),
+            if (!fromPhone && _fleet.rulesLoaded) ...[
+              _configured(device),
+              const SizedBox(height: 14),
+            ],
             if (_error != null)
               EmptyState(
                   icon: BrandIcons.alert,
@@ -180,6 +184,43 @@ class _AlertsScreenState extends State<AlertsScreen> {
             ),
         ]),
       );
+
+  /// Tipos de alerta configurados en la plataforma: solo sus eventos se listan.
+  Widget _configured(Device? device) {
+    final names = _fleet.configuredTypes(deviceId: device?.id);
+    return BrandCard(
+      radius: 16,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const IconTile(BrandIcons.shield,
+              color: Brand.greenDark, background: Brand.greenTint, size: 32),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text('Configuradas en la plataforma',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Brand.navy)),
+          ),
+          Text(names.length == 1 ? '1 tipo' : '${names.length} tipos',
+              style: const TextStyle(fontSize: 12, color: Brand.muted)),
+        ]),
+        const SizedBox(height: 10),
+        if (names.isEmpty)
+          Text(
+            device == null
+                ? 'No hay alertas configuradas para tus vehículos.'
+                : 'Este vehículo no tiene alertas configuradas.',
+            style: const TextStyle(fontSize: 13, color: Brand.muted),
+          )
+        else ...[
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final n in names) BrandPill(n, color: Brand.greenDark, background: Brand.greenTint),
+          ]),
+          const SizedBox(height: 8),
+          const Text('Solo se muestran los eventos de estas alertas.',
+              style: TextStyle(fontSize: 12, color: Brand.muted)),
+        ],
+      ]),
+    );
+  }
 
   Widget _summary(List<AlertItem> items, bool fromPhone) {
     final groups = groupByType(items);
