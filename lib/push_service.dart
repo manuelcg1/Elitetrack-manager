@@ -182,6 +182,34 @@ class PushService {
     );
   }
 
+  /// Muestra un aviso de prueba con el canal y el sonido de la empresa.
+  Future<void> testSound() async {
+    await _messaging.requestPermission();
+    await _local.show(
+      id: 7001,
+      title: 'Prueba de alerta EliteTrack',
+      body: 'Así sonarán las alertas de tus vehículos.',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channel.id,
+          channel.name,
+          channelDescription: channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: 'ic_stat_notify',
+          sound: channel.sound,
+        ),
+      ),
+    );
+  }
+
+  /// true si el usuario permitió las notificaciones.
+  Future<bool> notificationsAllowed() async {
+    final settings = await _messaging.getNotificationSettings();
+    return settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional;
+  }
+
   /// Tras el login: pide permiso y registra el token en notificationTokens.
   /// Devuelve un mensaje de error para mostrar, o null si todo salió bien.
   Future<String?> registerForUser() async {

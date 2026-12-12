@@ -192,6 +192,85 @@ class TraccarApi {
   Future<TraccarEvent> event(int id) async =>
       TraccarEvent(await _getJson('api/events/$id') as Map<String, dynamic>);
 
+  /// Eventos de un período (requiere el menú "reports").
+  Future<List<TraccarEvent>> eventsBetween(DateTime from, DateTime to, {int? deviceId}) async {
+    final data = await _getJson('api/reports/events', {
+      'from': from.toUtc().toIso8601String(),
+      'to': to.toUtc().toIso8601String(),
+      if (deviceId != null) 'deviceId': '$deviceId',
+    }) as List;
+    return data.map((e) => TraccarEvent(e as Map<String, dynamic>)).toList()
+      ..sort((a, b) => (b.eventTime ?? DateTime(0)).compareTo(a.eventTime ?? DateTime(0)));
+  }
+
+  /// Última posición de cada vehículo del usuario.
+  Future<List<Position>> latestPositions() async {
+    final data = await _getJson('api/positions') as List;
+    return data.map((e) => Position(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<Position?> position(int id) async {
+    final data = await _getJson('api/positions', {'id': '$id'}) as List;
+    if (data.isEmpty) return null;
+    return Position(data.first as Map<String, dynamic>);
+  }
+
+  /// Recorrido de un vehículo entre dos fechas.
+  Future<List<Position>> route(int deviceId, DateTime from, DateTime to) async {
+    final data = await _getJson('api/positions', {
+      'deviceId': '$deviceId',
+      'from': from.toUtc().toIso8601String(),
+      'to': to.toUtc().toIso8601String(),
+    }) as List;
+    return data.map((e) => Position(e as Map<String, dynamic>)).toList()
+      ..sort((a, b) => (a.fixTime ?? DateTime(0)).compareTo(b.fixTime ?? DateTime(0)));
+  }
+
+  /// Paradas del reporte del servidor (requiere el menú "reports").
+  Future<List<Stop>> stops(int deviceId, DateTime from, DateTime to) async {
+    final data = await _getJson('api/reports/stops', {
+      'deviceId': '$deviceId',
+      'from': from.toUtc().toIso8601String(),
+      'to': to.toUtc().toIso8601String(),
+    }) as List;
+    return data.map((e) => Stop.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Excel del reporte de paradas, tal como lo genera la web.
+  Future<List<int>> stopsExcel(int deviceId, DateTime from, DateTime to) async {
+    final uri = _uri('api/reports/stops/xlsx', {
+      'deviceId': '$deviceId',
+      'from': from.toUtc().toIso8601String(),
+      'to': to.toUtc().toIso8601String(),
+    });
+    final response = await _send(() => _client.get(uri, headers: {
+          ..._headers(),
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }));
+    if (response.statusCode != 200) throw _error(response);
+    return response.bodyBytes;
+  }
+
+  /// Distancia (metros) y horas de motor del resumen del servidor (requiere "reports").
+  Future<Map<String, dynamic>?> summary(int deviceId, DateTime from, DateTime to) async {
+    final data = await _getJson('api/reports/summary', {
+      'deviceId': '$deviceId',
+      'from': from.toUtc().toIso8601String(),
+      'to': to.toUtc().toIso8601String(),
+    }) as List;
+    if (data.isEmpty) return null;
+    return data.first as Map<String, dynamic>;
+  }
+
+  /// Datos públicos del servidor (por ejemplo, si puede enviar correos).
+  Future<Map<String, dynamic>> server() async =>
+      await _getJson('api/server') as Map<String, dynamic>;
+
+  /// Dirección del WebSocket de la web (/api/socket).
+  Uri get socketUri => baseUri
+      .replace(scheme: baseUri.scheme == 'https' ? 'wss' : 'ws')
+      .resolve('api/socket');
+
   /// Agrega el token FCM al atributo notificationTokens del usuario,
   /// igual que NativeInterface.js de la web (conserva los 2 anteriores).
   Future<void> registerNotificationToken(String token) async {

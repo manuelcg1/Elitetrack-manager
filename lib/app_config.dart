@@ -20,6 +20,18 @@ class AppConfig {
   /// Nombre del archivo en android/app/src/main/res/raw (sin extensión).
   static const notificationSound = 'alerta_elitetrack';
 
+  /// Mapa base (teselas raster). Por defecto OpenStreetMap, igual que la capa
+  /// "OpenStreetMap" de la web. Para mucho uso conviene un proveedor con clave
+  /// (por ejemplo MapTiler): --dart-define=MAP_TILES=https://.../{z}/{x}/{y}.png
+  static const mapTiles = String.fromEnvironment(
+    'MAP_TILES',
+    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  );
+  static const mapAttribution = String.fromEnvironment(
+    'MAP_ATTRIBUTION',
+    defaultValue: '© OpenStreetMap',
+  );
+
   static Uri get serverUri {
     final uri = Uri.parse(serverUrl);
     final normalizedPath = uri.path.endsWith('/') ? uri.path : '${uri.path}/';

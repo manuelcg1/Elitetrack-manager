@@ -1,6 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -8,6 +10,7 @@ import 'package:elite_track/app_config.dart';
 import 'package:elite_track/firebase_options.dart';
 import 'package:elite_track/push_service.dart';
 import 'package:elite_track/screens/start_screen.dart';
+import 'package:elite_track/theme/brand.dart';
 
 const eliteNavy = Color(0xFF0B1F33);
 const eliteGreen = Color(0xFF39FF14);
@@ -18,6 +21,12 @@ void main() async {
   FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
   await initializeDateFormatting('es');
   await PushService.instance.init();
+  LicenseRegistry.addLicense(() async* {
+    for (final font in ['Inter', 'SpaceGrotesk']) {
+      yield LicenseEntryWithLineBreaks(
+          [font], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
+    }
+  });
   runApp(const MainApp());
 }
 
@@ -32,16 +41,6 @@ void showMessage(String text) {
 class MainApp extends StatelessWidget {
   const MainApp({super.key});
 
-  ThemeData _theme(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: eliteNavy,
-      brightness: brightness,
-    ).copyWith(
-      secondary: brightness == Brightness.dark ? eliteGreen : const Color(0xFF1E8C0A),
-    );
-    return ThemeData(colorScheme: scheme, useMaterial3: true);
-  }
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -49,8 +48,8 @@ class MainApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: messengerKey,
       navigatorKey: navigatorKey,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
+      theme: Brand.theme(),
+      themeMode: ThemeMode.light,
       locale: const Locale('es'),
       supportedLocales: const [Locale('es')],
       localizationsDelegates: const [

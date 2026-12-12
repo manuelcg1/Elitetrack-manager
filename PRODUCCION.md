@@ -8,21 +8,37 @@ App propia de EliteTrack, distribuida como APK firmado (sin Play Store).
 - Canal de notificaciones Android: `alertas_elitetrack`, con el sonido `res/raw/alerta_elitetrack`
 - Basada en Traccar Manager (Apache License 2.0, ver `LICENSE.txt`)
 
-## Qué hace la etapa 1
+## Pantallas (versión 1.1.0, diseño aprobado)
 
-| Sección | Quién la ve | Qué muestra |
-| --- | --- | --- |
-| Alertas | Todos | Eventos de las últimas 24 h desde el servidor si el perfil tiene `reports`; si no, los avisos push recibidos en el teléfono. "Ver ubicación" abre `/event/{id}` de la web. |
-| Vehículos | Perfiles con `map` o `vehicles` | Lista simple con estado y última actualización (el mapa en vivo y el detalle son la etapa 2). |
-| Administración | `administrator` o perfiles con `settings`, `geofences`, `reports`, `roles` o `monitoring` | La web `https://app.elitetrack.site` dentro de la app, con la misma sesión. |
-| Cuenta | Todos | Datos del usuario y cerrar sesión. |
+Barra inferior con 5 pestañas. Las que muestran vehículos solo aparecen a perfiles con `map` o `vehicles`.
+
+| Pestaña | Qué muestra |
+| --- | --- |
+| Inicio | Resumen de hoy: vehículos, en movimiento, sin señal, alertas por tipo, mini mapa y últimas alertas. |
+| Mapa | Flota en vivo (WebSocket `/api/socket`, el mismo de la web), búsqueda, filtros por estado y panel del vehículo. |
+| Vehículos | Lista con búsqueda y filtros. Cada vehículo abre su detalle: velocidad, recorrido de hoy, encendido, seguir en vivo, recorrido, alertas y paradas. |
+| Alertas | Hoy / 7 días / 30 días, conteo por tipo, por vehículo y lista. Desde el servidor si el perfil tiene `reports`; si no, los avisos push recibidos en el teléfono. |
+| Más | Perfil, reportes (paradas, recorridos, alertas por vehículo), notificaciones y prueba de sonido, Administración (web dentro de la app, solo con permiso), acerca de y cerrar sesión. |
+
+Recorrido: `/api/positions` de un día, con reproducción x1/x4/x8/x16. Paradas: `/api/reports/stops` si el
+perfil tiene `reports` (con exportación a Excel), si no se calculan en la app (5 min o más quieto).
+Tocar una alerta abre su ubicación en un mapa nativo.
+
+Mapa base: OpenStreetMap, igual que una de las capas de la web. Sus servidores públicos son para uso
+moderado; si la flota crece, conviene un proveedor con clave (por ejemplo MapTiler) y compilar con
+`--dart-define=MAP_TILES=https://.../{z}/{x}/{y}.png --dart-define=MAP_ATTRIBUTION="© ..."`.
+
+Diseño: colores de marca en `lib/theme/brand.dart`, íconos propios (`BrandIcons`), tipografías
+Space Grotesk e Inter incluidas en `assets/fonts` (licencia OFL, visible en "Acerca de").
+Vista previa de pantallas con datos de ejemplo:
+`flutter test test/screens_preview_test.dart --update-goldens --dart-define=PREVIEWS=true` (genera `test/previews`).
 
 Los perfiles salen de `/api/session` (`administrator`, `menuKeys`), con la misma regla que
 `useMenuAccess` de la web. La app solo oculta opciones: los permisos los impone el servidor.
 
 Push: al iniciar sesión la app registra el token FCM en el atributo de usuario
 `notificationTokens` (igual que la web dentro de Traccar Manager, conserva los 2 tokens
-anteriores). Al cerrar sesión lo quita. Tocar una notificación abre la ubicación del evento.
+anteriores). Al cerrar sesión lo quita. Tocar una notificación abre la ubicación del evento en el mapa de la app.
 
 ## Compilar
 

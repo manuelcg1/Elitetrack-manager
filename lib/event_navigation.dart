@@ -1,32 +1,39 @@
 import 'package:flutter/material.dart';
 
 import 'package:elite_track/main.dart';
-import 'package:elite_track/screens/web_screen.dart';
+import 'package:elite_track/screens/event_screen.dart';
 import 'package:elite_track/traccar_api.dart';
 
-/// Abre la ubicación de una alerta. Antes verifica que el evento exista en el
-/// servidor de la app: si no (por ejemplo, un push enviado desde el ensayo),
-/// avisa en vez de abrir un mapa vacío.
+/// Abre la ubicación de una alerta en el mapa nativo. Si el evento no existe en
+/// el servidor de la app (por ejemplo, un push enviado desde el ensayo), avisa
+/// en vez de abrir un mapa vacío.
 Future<void> openEventLocation(int eventId) async {
+  final api = TraccarApi.instance;
   try {
-    final event = await TraccarApi.instance.event(eventId);
+    final event = await api.event(eventId);
     if (event.positionId <= 0) {
       _notice('Esta alerta no tiene una posición registrada.');
       return;
     }
-  } on ApiException catch (e) {
-    if (e.statusCode == 404 || e.statusCode == 400 || e.forbidden) {
-      _notice('Esta alerta no está en ${TraccarApi.instance.baseUri.host}. '
-          'Puede venir de otro servidor (por ejemplo, el de pruebas) '
-          'o ya no estar disponible.');
+    final position = await api.position(event.positionId);
+    if (position == null || !position.valid) {
+      _notice('No se encontró la posición de esta alerta.');
       return;
     }
+    navigatorKey.currentState?.push(MaterialPageRoute(
+      builder: (_) => EventScreen(event: event, position: position),
+    ));
+  } on ApiException catch (e) {
+    if (e.statusCode == 404 || e.statusCode == 400 || e.forbidden) {
+      _notice('Esta alerta no está en ${api.baseUri.host}. '
+          'Puede venir de otro servidor (por ejemplo, el de pruebas) '
+          'o ya no estar disponible.');
+    } else {
+      _notice(e.message);
+    }
   } catch (_) {
-    // Sin conexión: se intenta abrir igual.
+    showMessage('Sin conexión con el servidor');
   }
-  navigatorKey.currentState?.push(MaterialPageRoute(
-    builder: (_) => WebScreen(path: 'event/$eventId', title: 'Ubicación de la alerta'),
-  ));
 }
 
 void _notice(String text) {

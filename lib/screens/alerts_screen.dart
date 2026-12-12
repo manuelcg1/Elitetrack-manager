@@ -1,165 +1,312 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:elite_track/event_format.dart';
-import 'package:elite_track/event_navigation.dart';
+import 'package:elite_track/fleet.dart';
 import 'package:elite_track/models.dart';
-import 'package:elite_track/push_service.dart';
+import 'package:elite_track/theme/brand.dart';
 import 'package:elite_track/traccar_api.dart';
+import 'package:elite_track/widgets/alert_row.dart';
 
-class _AlertItem {
-  final String title;
-  final String subtitle;
-  final DateTime time;
-  final int? eventId;
-  final bool critical;
-  _AlertItem(this.title, this.subtitle, this.time, this.eventId, this.critical);
+enum _Period {
+  hoy('Hoy'),
+  semana('7 días'),
+  mes('30 días');
+
+  final String label;
+  const _Period(this.label);
+
+  DateTime get from {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return switch (this) {
+      _Period.hoy => today,
+      _Period.semana => today.subtract(const Duration(days: 6)),
+      _Period.mes => today.subtract(const Duration(days: 29)),
+    };
+  }
 }
 
-/// Alertas de las últimas 24 horas. Si el perfil tiene "reports" se leen del
-/// servidor (como la campana de la web); si no, se muestran los avisos push
-/// recibidos en este teléfono.
+/// Alertas: cuántas hubo por tipo, por vehículo y la lista completa.
+/// Con [device] muestra solo las de ese vehículo.
 class AlertsScreen extends StatefulWidget {
-  const AlertsScreen({super.key});
+  final Device? device;
+  const AlertsScreen({super.key, this.device});
 
   @override
   State<AlertsScreen> createState() => _AlertsScreenState();
 }
 
 class _AlertsScreenState extends State<AlertsScreen> {
-  final _dateFormat = DateFormat('dd/MM HH:mm', 'es');
-  List<_AlertItem>? _items;
-  String? _note;
+  final _fleet = Fleet.instance;
+  _Period _period = _Period.hoy;
+  bool _byVehicle = true;
+  List<AlertItem>? _items;
   String? _error;
+  int _request = 0;
+
+  bool get _live => widget.device == null && _period == _Period.hoy;
 
   @override
   void initState() {
     super.initState();
-    PushService.instance.received.addListener(_load);
+    _fleet.addListener(_onFleet);
     _load();
   }
 
   @override
   void dispose() {
-    PushService.instance.received.removeListener(_load);
+    _fleet.removeListener(_onFleet);
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final api = TraccarApi.instance;
-    String? note;
-    List<_AlertItem> items;
-    try {
-      if (api.user?.hasMenu('reports') ?? false) {
-        items = await _serverItems(api);
-      } else {
-        items = await _localItems();
-        note = 'Avisos recibidos en este teléfono';
-      }
-      if (!mounted) return;
-      setState(() {
-        _items = items;
-        _note = note;
-        _error = null;
-      });
-    } on ApiException catch (e) {
-      if (e.forbidden) {
-        final local = await _localItems();
-        if (!mounted) return;
-        setState(() {
-          _items = local;
-          _note = 'Avisos recibidos en este teléfono';
-          _error = null;
-        });
-      } else if (mounted) {
-        setState(() => _error = e.message);
-      }
-    } catch (e) {
-      if (mounted) setState(() => _error = 'No se pudo cargar las alertas');
+  void _onFleet() {
+    if (!mounted) return;
+    if (_live) {
+      setState(() => _items = _fleet.loaded ? _fleet.todayAlerts : null);
+    } else {
+      setState(() {});
     }
   }
 
-  Future<List<_AlertItem>> _serverItems(TraccarApi api) async {
-    final results = await Future.wait([api.events(), api.devices()]);
-    final events = results[0] as List<TraccarEvent>;
-    final devices = {for (final d in results[1] as List<Device>) d.id: d.name};
-    return events
-        .map((e) => _AlertItem(
-              eventTitle(e),
-              devices[e.deviceId] ?? 'Dispositivo ${e.deviceId}',
-              (e.eventTime ?? DateTime.now()).toLocal(),
-              e.id,
-              isCritical(e),
-            ))
-        .toList();
+  Future<void> _load() async {
+    if (_live) {
+      if (_fleet.loaded) await _fleet.loadAlerts();
+      if (mounted) setState(() => _items = _fleet.loaded ? _fleet.todayAlerts : null);
+      return;
+    }
+    final request = ++_request;
+    setState(() {
+      _items = null;
+      _error = null;
+    });
+    try {
+      final items = await _fleet.alertsBetween(_period.from, DateTime.now(),
+          deviceId: widget.device?.id);
+      if (mounted && request == _request) setState(() => _items = items);
+    } on ApiException catch (e) {
+      if (mounted && request == _request) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted && request == _request) setState(() => _error = 'No se pudo cargar las alertas');
+    }
   }
-
-  Future<List<_AlertItem>> _localItems() async {
-    final limit = DateTime.now().subtract(const Duration(days: 7));
-    return (await PushHistory.load())
-        .where((r) => r.received.isAfter(limit))
-        .map((r) => _AlertItem(r.title, r.body, r.received.toLocal(), r.eventId, true))
-        .toList();
-  }
-
-  void _openLocation(int eventId) => openEventLocation(eventId);
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null && _items == null) {
-      return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error!),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _load, child: const Text('Reintentar')),
-        ]),
-      );
-    }
-    if (_items == null) return const Center(child: CircularProgressIndicator());
-    final scheme = Theme.of(context).colorScheme;
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          if (_note != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text(_note!, style: Theme.of(context).textTheme.bodySmall),
-            ),
-          if (_items!.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(48),
-              child: Center(child: Text('Sin alertas en las últimas 24 horas')),
-            ),
-          for (final item in _items!)
-            Card(
-              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor:
-                      item.critical ? scheme.errorContainer : scheme.secondaryContainer,
-                  child: Icon(
-                    item.critical ? Icons.warning_amber_rounded : Icons.notifications,
-                    color: item.critical ? scheme.onErrorContainer : scheme.onSecondaryContainer,
-                  ),
-                ),
-                title: Text(item.title),
-                subtitle: Text('${item.subtitle}\n${_dateFormat.format(item.time)}'),
-                isThreeLine: true,
-                trailing: item.eventId == null
-                    ? null
-                    : IconButton(
-                        tooltip: 'Ver ubicación',
-                        icon: const Icon(Icons.place_outlined),
-                        onPressed: () => _openLocation(item.eventId!),
-                      ),
-                onTap: item.eventId == null ? null : () => _openLocation(item.eventId!),
-              ),
-            ),
-          const SizedBox(height: 16),
-        ],
+    final device = widget.device;
+    final items = _items;
+    final fromPhone = _fleet.alertsFromPhone && device == null;
+    final showTabs = device == null && !fromPhone && (TraccarApi.instance.user?.canSeeVehicles ?? false);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(device == null ? 'Alertas' : 'Alertas · ${device.name}'),
+      ),
+      body: RefreshIndicator(
+        color: Brand.greenMid,
+        onRefresh: _load,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.of(context).padding.bottom),
+          children: [
+            _segmented(),
+            const SizedBox(height: 14),
+            if (_error != null)
+              EmptyState(
+                  icon: BrandIcons.alert,
+                  title: 'No se pudo cargar',
+                  text: _error,
+                  action: 'Reintentar',
+                  onAction: _load)
+            else if (items == null)
+              const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              _summary(items, fromPhone),
+              const SizedBox(height: 16),
+              if (items.isEmpty)
+                const EmptyState(
+                  icon: BrandIcons.shield,
+                  title: 'Sin alertas',
+                  text: 'No hubo alertas en este período.',
+                )
+              else ...[
+                if (showTabs) ...[
+                  _tabs(),
+                  const SizedBox(height: 12),
+                ],
+                if (showTabs && _byVehicle)
+                  ..._vehicleRows(items)
+                else
+                  for (final a in items.take(300)) ...[
+                    AlertRow(a, showDevice: device == null, relativeTime: _period == _Period.hoy),
+                    const SizedBox(height: 8),
+                  ],
+              ],
+            ],
+          ],
+        ),
       ),
     );
+  }
+
+  Widget _segmented() => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: Brand.soft, borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          for (final p in _Period.values)
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  if (p == _period) return;
+                  setState(() => _period = p);
+                  _load();
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p == _period ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                    boxShadow: p == _period ? Brand.shadow(.1) : null,
+                  ),
+                  child: Text(p.label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: p == _period ? FontWeight.w700 : FontWeight.w500,
+                        color: p == _period ? Brand.navy : Brand.muted,
+                      )),
+                ),
+              ),
+            ),
+        ]),
+      );
+
+  Widget _summary(List<AlertItem> items, bool fromPhone) {
+    final groups = groupByType(items);
+    final max = groups.isEmpty ? 1 : groups.first.value.length;
+    return BrandCard(
+      shadow: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${items.length}',
+              style: Brand.title(40, color: items.isEmpty ? Brand.greenDark : Brand.red)),
+          const SizedBox(width: 10),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(items.length == 1 ? 'alerta' : 'alertas',
+                style: const TextStyle(fontSize: 14, color: Brand.muted, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+        if (fromPhone)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('Avisos recibidos en este teléfono',
+                style: TextStyle(fontSize: 12, color: Brand.muted)),
+          ),
+        if (groups.isNotEmpty) const SizedBox(height: 14),
+        for (final g in groups.take(6)) ...[
+          Row(children: [
+            Expanded(
+              flex: 5,
+              child: Text(g.key,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 6,
+              child: LayoutBuilder(
+                builder: (context, c) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    height: 10,
+                    width: (c.maxWidth * g.value.length / max).clamp(6, c.maxWidth),
+                    decoration: BoxDecoration(
+                      color: g.value.first.level.color,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 34,
+              child: Text('${g.value.length}',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+          const SizedBox(height: 10),
+        ],
+      ]),
+    );
+  }
+
+  Widget _tabs() => Row(children: [
+        BrandChoice(
+            label: 'Por vehículo', selected: _byVehicle, onTap: () => setState(() => _byVehicle = true)),
+        const SizedBox(width: 8),
+        BrandChoice(
+            label: 'Todas', selected: !_byVehicle, onTap: () => setState(() => _byVehicle = false)),
+      ]);
+
+  List<Widget> _vehicleRows(List<AlertItem> items) {
+    final byDevice = <int, List<AlertItem>>{};
+    for (final a in items) {
+      if (a.deviceId == null) continue;
+      byDevice.putIfAbsent(a.deviceId!, () => []).add(a);
+    }
+    final entries = byDevice.entries.toList()
+      ..sort((a, b) => b.value.length.compareTo(a.value.length));
+    final max = entries.isEmpty ? 1 : entries.first.value.length;
+    return [
+      for (final e in entries) ...[
+        BrandCard(
+          radius: 14,
+          padding: const EdgeInsets.all(14),
+          onTap: () {
+            final d = _fleet.devices[e.key];
+            if (d == null) return;
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => AlertsScreen(device: d)));
+          },
+          child: Row(children: [
+            IconTile(BrandIcons.truck,
+                color: e.value.first.level.color, background: e.value.first.level.tint),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_fleet.devices[e.key]?.name ?? e.value.first.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                LayoutBuilder(
+                  builder: (context, c) => Container(
+                    height: 6,
+                    width: (c.maxWidth * e.value.length / max).clamp(6, c.maxWidth),
+                    decoration: BoxDecoration(
+                      color: e.value.first.level.color,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(groupByType(e.value).take(2).map((g) => '${g.key} ${g.value.length}').join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Brand.muted)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Text('${e.value.length}', style: Brand.title(22)),
+            const SizedBox(width: 4),
+            const BrandIcon(BrandIcons.chevronRight, size: 18, color: Brand.muted),
+          ]),
+        ),
+        const SizedBox(height: 8),
+      ],
+    ];
   }
 }

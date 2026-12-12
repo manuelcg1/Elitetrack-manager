@@ -176,9 +176,10 @@ class EliteWordmark extends StatelessWidget {
           TextSpan(text: 'Track', style: TextStyle(color: color == Colors.white ? eliteLogoGreen : const Color(0xFF1E8C0A))),
         ]),
         style: TextStyle(
+          fontFamily: 'SpaceGrotesk',
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
+          letterSpacing: 0.4,
           color: color,
           height: 1,
         ),

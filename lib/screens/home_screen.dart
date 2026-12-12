@@ -3,25 +3,48 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:elite_track/event_navigation.dart';
+import 'package:elite_track/fleet.dart';
 import 'package:elite_track/main.dart';
 import 'package:elite_track/push_service.dart';
-import 'package:elite_track/screens/account_screen.dart';
 import 'package:elite_track/screens/alerts_screen.dart';
+import 'package:elite_track/screens/dashboard_screen.dart';
+import 'package:elite_track/screens/live_map_screen.dart';
+import 'package:elite_track/screens/more_screen.dart';
 import 'package:elite_track/screens/vehicles_screen.dart';
-import 'package:elite_track/screens/web_screen.dart';
+import 'package:elite_track/theme/brand.dart';
 import 'package:elite_track/traccar_api.dart';
 
-class _Section {
-  final String label;
-  final IconData icon;
-  final IconData selectedIcon;
-  final Widget Function() builder;
-  _Section(this.label, this.icon, this.selectedIcon, this.builder);
+enum HomeTab { inicio, mapa, vehiculos, alertas, mas }
+
+/// Navegación entre pestañas desde cualquier pantalla (por ejemplo,
+/// "Ver mapa en vivo" en Inicio o "Seguir en vivo" en el detalle).
+class HomeNav {
+  HomeNav._();
+  static final tab = ValueNotifier<HomeTab>(HomeTab.inicio);
+
+  /// Vehículo a seleccionar en el mapa.
+  static final focusDevice = ValueNotifier<int?>(null);
+
+  static void go(HomeTab t) => tab.value = t;
+
+  static void followOnMap(BuildContext context, int deviceId) {
+    focusDevice.value = deviceId;
+    tab.value = HomeTab.mapa;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
 }
 
-/// Pantalla principal. Las secciones dependen del perfil del usuario
-/// (administrator y menuKeys de /api/session), igual que el menú de la web.
-/// La app solo oculta opciones: los permisos reales los impone el servidor.
+class _Section {
+  final HomeTab tab;
+  final String label;
+  final BrandIcons icon;
+  final Widget Function() builder;
+  _Section(this.tab, this.label, this.icon, this.builder);
+}
+
+/// Pantalla principal con las 5 pestañas del prototipo. Las que muestran
+/// vehículos dependen del perfil (menuKeys de /api/session), igual que el menú
+/// de la web; los permisos reales los impone el servidor.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -30,9 +53,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _index = 0;
   late final List<_Section> _sections;
-  final _built = <int, Widget>{};
+  final _built = <HomeTab, Widget>{};
   StreamSubscription<int>? _openSubscription;
 
   @override
@@ -40,21 +62,22 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     final user = TraccarApi.instance.user!;
     _sections = [
-      _Section('Alertas', Icons.notifications_outlined, Icons.notifications,
-          () => const AlertsScreen()),
-      if (user.canSeeVehicles)
-        _Section('Vehículos', Icons.directions_car_outlined, Icons.directions_car,
-            () => const VehiclesScreen()),
-      if (user.canAdminister)
-        _Section('Administración', Icons.admin_panel_settings_outlined,
-            Icons.admin_panel_settings, () => const WebScreen(embedded: true)),
-      _Section('Cuenta', Icons.person_outline, Icons.person,
-          () => const AccountScreen()),
+      _Section(HomeTab.inicio, 'Inicio', BrandIcons.home, () => const DashboardScreen()),
+      if (user.canSeeVehicles) ...[
+        _Section(HomeTab.mapa, 'Mapa', BrandIcons.map, () => const LiveMapScreen()),
+        _Section(HomeTab.vehiculos, 'Vehículos', BrandIcons.truck, () => const VehiclesScreen()),
+      ],
+      _Section(HomeTab.alertas, 'Alertas', BrandIcons.bell, () => const AlertsScreen()),
+      _Section(HomeTab.mas, 'Más', BrandIcons.grid, () => const MoreScreen()),
     ];
-    _openSubscription = PushService.instance.openEvent.stream.listen(_openEvent);
+    HomeNav.tab.value = HomeTab.inicio;
+    HomeNav.tab.addListener(_changed);
+    Fleet.instance.addListener(_changed);
+    Fleet.instance.start();
+    _openSubscription = PushService.instance.openEvent.stream.listen(openEventLocation);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final pending = PushService.instance.takePendingEvent();
-      if (pending != null) _openEvent(pending);
+      if (pending != null) openEventLocation(pending);
       final error = await PushService.instance.registerForUser();
       if (error != null) showMessage(error);
     });
@@ -62,39 +85,128 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    HomeNav.tab.removeListener(_changed);
+    Fleet.instance.removeListener(_changed);
     _openSubscription?.cancel();
     super.dispose();
   }
 
-  void _openEvent(int eventId) => openEventLocation(eventId);
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  int get _index {
+    final i = _sections.indexWhere((s) => s.tab == HomeNav.tab.value);
+    return i < 0 ? 0 : i;
+  }
 
   @override
   Widget build(BuildContext context) {
-    _built.putIfAbsent(_index, () => _sections[_index].builder());
-    final isWeb = _sections[_index].label == 'Administración';
-    return Scaffold(
-      appBar: isWeb ? null : AppBar(title: Text(_sections[_index].label)),
-      body: SafeArea(
-        top: isWeb,
-        child: IndexedStack(
-          index: _index,
+    final index = _index;
+    _built.putIfAbsent(_sections[index].tab, () => _sections[index].builder());
+    final badge = Fleet.instance.todayAlerts.length;
+    return PopScope(
+      canPop: index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) HomeNav.go(HomeTab.inicio);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: index,
           children: [
-            for (var i = 0; i < _sections.length; i++)
-              _built[i] ?? const SizedBox.shrink(),
+            for (final s in _sections) _built[s.tab] ?? const SizedBox.shrink(),
           ],
         ),
+        bottomNavigationBar: _BottomBar(
+          sections: _sections,
+          index: index,
+          badge: badge,
+          onTap: (i) => HomeNav.go(_sections[i].tab),
+        ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          for (final s in _sections)
-            NavigationDestination(
-              icon: Icon(s.icon),
-              selectedIcon: Icon(s.selectedIcon),
-              label: s.label,
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  final List<_Section> sections;
+  final int index;
+  final int badge;
+  final ValueChanged<int> onTap;
+
+  const _BottomBar(
+      {required this.sections, required this.index, required this.badge, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Brand.divider)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 66,
+          child: Row(children: [
+            for (var i = 0; i < sections.length; i++)
+              Expanded(child: _item(sections[i], i == index, () => onTap(i))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(_Section s, bool active, VoidCallback tap) {
+    final color = active ? Brand.navy : Brand.muted;
+    final showBadge = s.tab == HomeTab.alertas && badge > 0;
+    return Semantics(
+      selected: active,
+      button: true,
+      label: s.label,
+      child: InkResponse(
+        onTap: tap,
+        radius: 36,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Stack(clipBehavior: Clip.none, children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 56,
+              height: 32,
+              decoration: BoxDecoration(
+                color: active ? Brand.greenTint : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: BrandIcon(s.icon, size: 22, color: color),
             ),
-        ],
+            if (showBadge)
+              Positioned(
+                left: 34,
+                top: -4,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 18),
+                  height: 18,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: Brand.badge,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(badge > 99 ? '99+' : '$badge',
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700, height: 1)),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 4),
+          Text(s.label,
+              style: TextStyle(
+                  fontSize: 11,
+                  color: color,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+        ]),
       ),
     );
   }
