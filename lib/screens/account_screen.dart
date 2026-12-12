@@ -1,6 +1,9 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:elite_track/app_config.dart';
+import 'package:elite_track/main.dart';
 import 'package:elite_track/push_service.dart';
 import 'package:elite_track/screens/login_screen.dart';
 import 'package:elite_track/traccar_api.dart';
@@ -57,6 +60,20 @@ class AccountScreen extends StatelessWidget {
           leading: const Icon(Icons.dns_outlined),
           title: const Text('Servidor'),
           subtitle: Text(AppConfig.serverUri.toString()),
+        ),
+        ListTile(
+          leading: const Icon(Icons.key_outlined),
+          title: const Text('Copiar token de notificaciones'),
+          subtitle: const Text('Para pruebas en el servidor de ensayo'),
+          onTap: () async {
+            final token = await FirebaseMessaging.instance.getToken();
+            if (token == null) {
+              showMessage('Aún no hay token de notificaciones');
+              return;
+            }
+            await Clipboard.setData(ClipboardData(text: token));
+            showMessage('Token copiado');
+          },
         ),
         const Divider(),
         ListTile(
