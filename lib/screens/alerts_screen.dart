@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:elite_track/event_format.dart';
-import 'package:elite_track/main.dart';
+import 'package:elite_track/event_navigation.dart';
 import 'package:elite_track/models.dart';
 import 'package:elite_track/push_service.dart';
-import 'package:elite_track/screens/web_screen.dart';
 import 'package:elite_track/traccar_api.dart';
 
 class _AlertItem {
@@ -103,11 +102,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
         .toList();
   }
 
-  void _openLocation(int eventId) {
-    navigatorKey.currentState?.push(MaterialPageRoute(
-      builder: (_) => WebScreen(path: 'event/$eventId', title: 'Ubicación de la alerta'),
-    ));
-  }
+  void _openLocation(int eventId) => openEventLocation(eventId);
 
   @override
   Widget build(BuildContext context) {

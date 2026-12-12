@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:elite_track/event_navigation.dart';
 import 'package:elite_track/main.dart';
 import 'package:elite_track/push_service.dart';
 import 'package:elite_track/screens/account_screen.dart';
@@ -65,11 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  void _openEvent(int eventId) {
-    navigatorKey.currentState?.push(MaterialPageRoute(
-      builder: (_) => WebScreen(path: 'event/$eventId', title: 'Ubicación de la alerta'),
-    ));
-  }
+  void _openEvent(int eventId) => openEventLocation(eventId);
 
   @override
   Widget build(BuildContext context) {
