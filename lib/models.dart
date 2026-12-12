@@ -156,6 +156,9 @@ class Geofence {
       Map<String, dynamic>.from((json['attributes'] as Map?) ?? {});
   String? get color => _text(attributes['color']);
 
+  /// Carpeta (grupo de geocercas) en la plataforma; 0 = sin carpeta.
+  int get folderId => int.tryParse('${json['folderId'] ?? attributes['folderId'] ?? 0}') ?? 0;
+
   String get kind {
     final a = area.trimLeft().toUpperCase();
     if (a.startsWith('CIRCLE')) return 'circle';
@@ -184,6 +187,20 @@ class Geofence {
     final match = RegExp(r',\s*(-?\d+(?:\.\d+)?)\s*\)').firstMatch(area);
     return double.tryParse(match?.group(1) ?? '') ?? 0;
   }
+}
+
+/// Carpeta de geocercas (grupo) de la plataforma.
+class GeofenceFolder {
+  final int id;
+  final String name;
+  final int parentId;
+  GeofenceFolder(this.id, this.name, this.parentId);
+
+  factory GeofenceFolder.fromJson(Map<String, dynamic> json) => GeofenceFolder(
+        (json['id'] as num?)?.toInt() ?? 0,
+        (json['name'] as String?) ?? 'Carpeta',
+        (json['parentid'] as num?)?.toInt() ?? 0,
+      );
 }
 
 /// Comando guardado en la plataforma (por ejemplo, corte de motor).

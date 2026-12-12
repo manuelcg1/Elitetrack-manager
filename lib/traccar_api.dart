@@ -262,10 +262,28 @@ class TraccarApi {
     return data.first as Map<String, dynamic>;
   }
 
-  /// Geocercas asignadas al usuario.
-  Future<List<Geofence>> geofences() async {
+  /// Geocercas que el usuario puede ver, con sus carpetas. Usa la vista de
+  /// lectura de la plataforma (incluye las heredadas por carpeta); si el
+  /// servidor no la tiene, la lista directa sin carpetas.
+  Future<(List<GeofenceFolder>, List<Geofence>)> geofences() async {
+    try {
+      final data = await _getJson('api/geofences/read-access') as Map<String, dynamic>;
+      final folders = ((data['folders'] as List?) ?? [])
+          .map((e) => GeofenceFolder.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final geofences = ((data['geofences'] as List?) ?? []).map((e) {
+        final entry = e as Map<String, dynamic>;
+        return Geofence({
+          ...(entry['geofence'] as Map<String, dynamic>),
+          'folderId': entry['folderId'],
+        });
+      }).toList();
+      return (folders, geofences);
+    } on ApiException catch (e) {
+      if (e.unauthorized) rethrow;
+    }
     final data = await _getJson('api/geofences') as List;
-    return data.map((e) => Geofence(e as Map<String, dynamic>)).toList();
+    return (<GeofenceFolder>[], data.map((e) => Geofence(e as Map<String, dynamic>)).toList());
   }
 
   /// Alertas (notificaciones) del usuario; con [deviceId] o [groupId], las

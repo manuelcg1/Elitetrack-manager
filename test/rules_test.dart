@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:elite_track/fleet.dart';
 import 'package:elite_track/models.dart';
 
 void main() {
@@ -38,5 +41,25 @@ void main() {
     expect(SavedCommand({'type': 'custom', 'description': 'Corte de motor'}).isEngineStop, isTrue);
     expect(SavedCommand({'type': 'custom', 'description': 'Restablecer motor'}).isEngineStop, isFalse);
     expect(SavedCommand({'type': 'custom', 'description': 'Reiniciar GPS'}).isEngineStop, isFalse);
+  });
+
+  test('mostrar una geocerca no enciende las demás', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final fleet = Fleet.instance;
+    fleet.geofences = [
+      Geofence({'id': 1, 'area': 'CIRCLE (-12 -77, 100)', 'folderId': 5}),
+      Geofence({'id': 2, 'area': 'CIRCLE (-12 -77, 100)', 'folderId': 5}),
+      Geofence({'id': 3, 'area': 'CIRCLE (-12 -77, 100)'}),
+    ];
+    fleet.shownGeofenceIds = {};
+    await fleet.setGeofencesShown([2], true);
+    expect(fleet.shownGeofences.map((g) => g.id), [2]);
+    await fleet.setGeofencesShown([1, 2], true);
+    expect(fleet.shownGeofenceIds, {1, 2});
+    await fleet.setGeofencesShown([2], false);
+    expect(fleet.shownGeofenceIds, {1});
+    expect(fleet.geofences.first.folderId, 5);
+    expect(fleet.geofences.last.folderId, 0);
   });
 }

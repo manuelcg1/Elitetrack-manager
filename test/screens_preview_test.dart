@@ -18,6 +18,7 @@ import 'package:elite_track/screens/login_screen.dart';
 import 'package:elite_track/screens/more_screen.dart';
 import 'package:elite_track/screens/vehicles_screen.dart';
 import 'package:elite_track/theme/brand.dart';
+import 'package:elite_track/widgets/geofence_layer.dart';
 import 'package:elite_track/traccar_api.dart';
 
 /// Vista previa de las pantallas con datos de ejemplo (sin servidor ni mapa).
@@ -98,6 +99,18 @@ void _sampleData() {
     alert('Exceso de velocidad', 5, 130, AlertLevel.warning),
     alert('Energía desconectada', 2, 200, AlertLevel.critical),
   ];
+  fleet.geofenceFolders = [
+    GeofenceFolder(10, 'Clientes', 0),
+    GeofenceFolder(11, 'Lima Sur', 10),
+    GeofenceFolder(12, 'Almacenes', 0),
+  ];
+  fleet.geofences = [
+    Geofence({'id': 1, 'name': 'Almacén central', 'area': 'POLYGON ((-12.08 -77.04, -12.09 -77.04, -12.09 -77.03, -12.08 -77.04))', 'folderId': 12}),
+    Geofence({'id': 2, 'name': 'Cliente San Isidro', 'area': 'CIRCLE (-12.095 -77.03, 400)', 'folderId': 10}),
+    Geofence({'id': 3, 'name': 'Cliente Chorrillos', 'area': 'CIRCLE (-12.16 -77.02, 300)', 'folderId': 11}),
+    Geofence({'id': 4, 'name': 'Ruta Panamericana', 'area': 'LINESTRING (-12.1 -77.0, -12.2 -76.95)'}),
+  ];
+  fleet.shownGeofenceIds = {2};
   fleet.loaded = true;
 }
 
@@ -137,6 +150,24 @@ void main() {
     'mapa': () => const Scaffold(body: LiveMapScreen()),
     'paradas': () => StopsScreen(device: Fleet.instance.devices[3]),
   };
+
+  testWidgets('Pantalla geocercas', skip: !const bool.fromEnvironment('PREVIEWS'), (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: TextButton(onPressed: () => showGeofenceSheet(context), child: const Text('abrir')),
+        ),
+      ),
+    )));
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clientes'));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/geocercas.png'));
+  });
 
   for (final entry in screens.entries) {
     testWidgets('Pantalla ${entry.key}', skip: !const bool.fromEnvironment('PREVIEWS'),

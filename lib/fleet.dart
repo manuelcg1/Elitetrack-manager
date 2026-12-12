@@ -127,8 +127,8 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Geocercas asignadas al usuario y cuáles se muestran en el mapa.
   List<Geofence> geofences = [];
-  bool geofencesVisible = true;
-  Set<int> hiddenGeofences = {};
+  List<GeofenceFolder> geofenceFolders = [];
+  Set<int> shownGeofenceIds = {};
 
   /// Alertas configuradas en la plataforma: las generales del usuario
   /// ("todos los dispositivos") y las vinculadas a cada vehículo o grupo.
@@ -189,6 +189,7 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     positions = {};
     todayAlerts = [];
     geofences = [];
+    geofenceFolders = [];
     _alwaysRules = null;
     _deviceRules = {};
     _rulesLoaded = null;
@@ -286,46 +287,39 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
 
   // ── Geocercas ─────────────────────────────────────────
 
-  static const _geoVisibleKey = 'geofences_visible';
-  static const _geoHiddenKey = 'geofences_hidden';
+  static const _geoShownKey = 'geofences_shown';
 
   Future<void> _loadGeofences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      geofencesVisible = prefs.getBool(_geoVisibleKey) ?? true;
-      hiddenGeofences =
-          (prefs.getStringList(_geoHiddenKey) ?? []).map(int.parse).toSet();
-      geofences = (await _api.geofences()).where((g) => g.kind != 'unknown').toList()
+      shownGeofenceIds =
+          (prefs.getStringList(_geoShownKey) ?? []).map(int.tryParse).whereType<int>().toSet();
+      final (folders, list) = await _api.geofences();
+      geofenceFolders = folders;
+      geofences = list.where((g) => g.kind != 'unknown').toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      final ids = geofences.map((g) => g.id).toSet();
+      shownGeofenceIds = shownGeofenceIds.where(ids.contains).toSet();
     } catch (_) {
       // Sin acceso a geocercas: el botón no aparece.
     }
   }
 
-  List<Geofence> get shownGeofences => geofencesVisible
-      ? geofences.where((g) => !hiddenGeofences.contains(g.id)).toList()
-      : [];
+  List<Geofence> get shownGeofences =>
+      geofences.where((g) => shownGeofenceIds.contains(g.id)).toList();
 
-  Future<void> setGeofencesVisible(bool visible) async {
-    geofencesVisible = visible;
-    if (visible && hiddenGeofences.length == geofences.length) hiddenGeofences = {};
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_geoVisibleKey, visible);
-    await prefs.setStringList(_geoHiddenKey, hiddenGeofences.map((e) => '$e').toList());
-  }
-
-  Future<void> setGeofenceShown(int id, bool shown) async {
+  /// Muestra u oculta solo las geocercas indicadas.
+  Future<void> setGeofencesShown(Iterable<int> ids, bool shown) async {
+    final next = {...shownGeofenceIds};
     if (shown) {
-      hiddenGeofences.remove(id);
-      geofencesVisible = true;
+      next.addAll(ids);
     } else {
-      hiddenGeofences.add(id);
+      next.removeAll(ids);
     }
+    shownGeofenceIds = next;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_geoVisibleKey, geofencesVisible);
-    await prefs.setStringList(_geoHiddenKey, hiddenGeofences.map((e) => '$e').toList());
+    await prefs.setStringList(_geoShownKey, shownGeofenceIds.map((e) => '$e').toList());
   }
 
   Future<void> loadAlerts({bool notify = true}) async {
