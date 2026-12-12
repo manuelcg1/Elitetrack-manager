@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: pantalla de inicio del sistema en el azul de EliteTrack,
+         seguida de la animación de carga de la app. -->
+    <style name="LaunchTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/elitetrack_navy</item>
+        <item name="android:windowSplashScreenBackground">@color/elitetrack_navy</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/elitetrack_navy</item>
+    </style>
+    <style name="NormalTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">?android:colorBackground</item>
+    </style>
+</resources>

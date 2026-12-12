@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:elite_track/screens/home_screen.dart';
 import 'package:elite_track/traccar_api.dart';
+import 'package:elite_track/widgets/elite_logo.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -63,15 +64,26 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: Image.asset('assets/icon/logo.png', height: 140),
+                    Center(
+                      child: Container(
+                        width: 140,
+                        height: 140,
+                        decoration: const BoxDecoration(
+                          color: eliteLogoNavy,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: const EliteLogo(size: 122),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'EliteTrack',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
+                    const SizedBox(height: 20),
+                    Center(
+                      child: EliteWordmark(
+                        fontSize: 30,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : eliteLogoNavy,
+                      ),
                     ),
                     const SizedBox(height: 32),
                     TextField(
