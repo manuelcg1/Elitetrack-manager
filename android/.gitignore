@@ -10,3 +10,6 @@ GeneratedPluginRegistrant.java
 key.properties
 *.keystore
 *.jks
+
+# Firma EliteTrack
+*key.properties

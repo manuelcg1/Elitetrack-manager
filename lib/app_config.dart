@@ -1,18 +1,24 @@
+/// Configuración fija de la app EliteTrack.
 class AppConfig {
   static const name = String.fromEnvironment(
     'APP_NAME',
     defaultValue: 'EliteTrack',
   );
 
+  /// Servidor Traccar de EliteTrack. Para probar contra el ensayo se puede
+  /// compilar con --dart-define=SERVER_URL=https://...
   static const serverUrl = String.fromEnvironment(
     'SERVER_URL',
     defaultValue: 'https://app.elitetrack.site/',
   );
 
-  static const deepLinkScheme = String.fromEnvironment(
-    'DEEP_LINK_SCHEME',
-    defaultValue: 'org.traccar.manager',
-  );
+  /// Canal de notificaciones Android. Debe coincidir con la clave
+  /// notificator.firebase.androidChannel del servidor.
+  static const notificationChannelId = 'alertas_elitetrack';
+  static const notificationChannelName = 'Alertas EliteTrack';
+
+  /// Nombre del archivo en android/app/src/main/res/raw (sin extensión).
+  static const notificationSound = 'alerta_elitetrack';
 
   static Uri get serverUri {
     final uri = Uri.parse(serverUrl);

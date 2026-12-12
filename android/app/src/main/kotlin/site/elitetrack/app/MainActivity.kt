@@ -1,4 +1,4 @@
-package org.traccar.manager
+package site.elitetrack.app
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

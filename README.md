@@ -1,22 +1,12 @@
-# [Traccar Manager app](https://www.traccar.org/manager)
+# EliteTrack (Android)
 
-[![Get it on Google Play](http://www.tananaev.com/badges/google-play.svg)](https://play.google.com/store/apps/details?id=org.traccar.manager) [![Download on the App Store](http://www.tananaev.com/badges/app-store.svg)](https://itunes.apple.com/app/traccar-manager/id1113966562)
+App de rastreo GPS de EliteTrack, distribuida como APK firmado. Ver `PRODUCCION.md`
+para compilar, firmar, instalar y configurar el push.
 
-## Overview
-
-Traccar Manager is the official mobile app for managing and monitoring your GPS tracking devices with the open-source Traccar platform.
-
-- **Live Tracking**: View the real-time location of all your devices on an interactive map.
-- **Device Management**: Add, edit, or remove devices directly from your mobile device.
-- **Event Notifications**: Receive alerts for geofence crossings, device status changes, and more.
-- **History and Reports**: Review past routes and generate trip history for any device.
-- **Secure and Private**: All your data stays on your own server—no third-party access.
-
-Connect the app to your Traccar Server, log in with your credentials, and instantly manage and monitor your fleet or personal devices from anywhere.
-
-## Team
-
-- Anton Tananaev ([anton@traccar.org](mailto:anton@traccar.org))
+Este proyecto es una obra derivada de Traccar Manager
+(https://github.com/traccar/traccar-manager), de Anton Tananaev, publicada bajo la
+Apache License 2.0. Se conserva su licencia; el código propio de EliteTrack se
+distribuye bajo la misma licencia.
 
 ## License
 

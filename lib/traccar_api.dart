@@ -1,0 +1,229 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import 'package:elite_track/app_config.dart';
+import 'package:elite_track/models.dart';
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+  ApiException(this.statusCode, this.message);
+
+  bool get unauthorized => statusCode == 401;
+  bool get forbidden => statusCode == 403;
+
+  @override
+  String toString() => message;
+}
+
+/// Cliente de la API REST de Traccar.
+///
+/// La sesión es la cookie JSESSIONID de /api/session, la misma que usa la web.
+/// Para no pedir la contraseña cada vez se guarda un token de /api/session/token
+/// (como hace la web dentro de Traccar Manager) y con él se recupera la sesión.
+class TraccarApi {
+  TraccarApi._();
+  static final TraccarApi instance = TraccarApi._();
+
+  static const _tokenKey = 'login_token';
+  final _storage = const FlutterSecureStorage();
+  final _client = http.Client();
+
+  String? _sessionCookie;
+  User? user;
+
+  Uri get baseUri => AppConfig.serverUri;
+  String? get sessionCookie => _sessionCookie;
+
+  Uri _uri(String path, [Map<String, dynamic>? query]) {
+    final uri = baseUri.resolve(path);
+    if (query == null) return uri;
+    return uri.replace(queryParameters: query);
+  }
+
+  Map<String, String> _headers({bool json = false, bool form = false}) => {
+        'Accept': 'application/json',
+        if (json) 'Content-Type': 'application/json',
+        if (form) 'Content-Type': 'application/x-www-form-urlencoded',
+        if (_sessionCookie != null) 'Cookie': _sessionCookie!,
+      };
+
+  void _captureCookie(http.Response response) {
+    final header = response.headers['set-cookie'];
+    if (header == null) return;
+    final match = RegExp(r'JSESSIONID=([^;]+)').firstMatch(header);
+    if (match != null) {
+      _sessionCookie = 'JSESSIONID=${match.group(1)}';
+    }
+  }
+
+  ApiException _error(http.Response response) {
+    final body = response.body.trim();
+    final text = switch (response.statusCode) {
+      401 => 'Usuario o contraseña incorrectos',
+      403 => 'Tu perfil no tiene acceso a esta información',
+      _ => body.isNotEmpty && body.length < 200
+          ? body
+          : 'Error del servidor (${response.statusCode})',
+    };
+    return ApiException(response.statusCode, text);
+  }
+
+  // ── Sesión ─────────────────────────────────────────────
+
+  Future<User> login(String email, String password) async {
+    final response = await _client.post(
+      _uri('api/session'),
+      headers: _headers(form: true),
+      body: {'email': email, 'password': password},
+    );
+    if (response.statusCode != 200) throw _error(response);
+    _captureCookie(response);
+    user = User(jsonDecode(response.body));
+    await _saveLoginToken();
+    return user!;
+  }
+
+  Future<void> _saveLoginToken() async {
+    try {
+      final expiration =
+          DateTime.now().toUtc().add(const Duration(days: 180)).toIso8601String();
+      final response = await _client.post(
+        _uri('api/session/token'),
+        headers: _headers(form: true),
+        body: {'expiration': expiration},
+      );
+      if (response.statusCode == 200 && response.body.isNotEmpty) {
+        await _storage.write(key: _tokenKey, value: response.body.trim());
+      }
+    } catch (_) {
+      // Sin token la app pedirá la contraseña la próxima vez.
+    }
+  }
+
+  /// Recupera la sesión con el token guardado. Devuelve null si no hay token
+  /// o si el servidor lo rechaza.
+  Future<User?> restoreSession() async {
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null) return null;
+    final response = await _client.get(
+      _uri('api/session', {'token': token}),
+      headers: _headers(),
+    );
+    if (response.statusCode == 401 || response.statusCode == 400) {
+      await _storage.delete(key: _tokenKey);
+      return null;
+    }
+    if (response.statusCode != 200) throw _error(response);
+    _captureCookie(response);
+    user = User(jsonDecode(response.body));
+    return user;
+  }
+
+  Future<User> refreshUser() async {
+    final data = await _getJson('api/session');
+    user = User(data as Map<String, dynamic>);
+    return user!;
+  }
+
+  Future<void> logout() async {
+    final token = await _storage.read(key: _tokenKey);
+    try {
+      if (token != null) {
+        await _client.post(
+          _uri('api/session/token/revoke'),
+          headers: _headers(form: true),
+          body: {'token': token},
+        );
+      }
+      await _client.delete(_uri('api/session'), headers: _headers());
+    } catch (_) {
+      // Se cierra la sesión local igual.
+    }
+    await _storage.delete(key: _tokenKey);
+    _sessionCookie = null;
+    user = null;
+  }
+
+  // ── Peticiones con reintento de sesión ─────────────────
+
+  Future<http.Response> _send(
+    Future<http.Response> Function() request,
+  ) async {
+    var response = await request();
+    if (response.statusCode == 401 && await restoreSession() != null) {
+      response = await request();
+    }
+    return response;
+  }
+
+  Future<dynamic> _getJson(String path, [Map<String, dynamic>? query]) async {
+    final response =
+        await _send(() => _client.get(_uri(path, query), headers: _headers()));
+    if (response.statusCode != 200) throw _error(response);
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  // ── Datos ──────────────────────────────────────────────
+
+  Future<List<Device>> devices() async {
+    final data = await _getJson('api/devices') as List;
+    return data
+        .map((e) => Device(e as Map<String, dynamic>))
+        .where((d) => !d.disabled)
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  /// Eventos de los dispositivos del usuario (requiere el menú "reports").
+  Future<List<TraccarEvent>> events({Duration window = const Duration(hours: 24)}) async {
+    final to = DateTime.now().toUtc();
+    final from = to.subtract(window);
+    final data = await _getJson('api/reports/events', {
+      'from': from.toIso8601String(),
+      'to': to.toIso8601String(),
+    }) as List;
+    return data.map((e) => TraccarEvent(e as Map<String, dynamic>)).toList()
+      ..sort((a, b) => (b.eventTime ?? DateTime(0)).compareTo(a.eventTime ?? DateTime(0)));
+  }
+
+  Future<TraccarEvent> event(int id) async =>
+      TraccarEvent(await _getJson('api/events/$id') as Map<String, dynamic>);
+
+  /// Agrega el token FCM al atributo notificationTokens del usuario,
+  /// igual que NativeInterface.js de la web (conserva los 2 anteriores).
+  Future<void> registerNotificationToken(String token) async {
+    final current = await refreshUser();
+    final tokens = current.notificationTokens;
+    if (tokens.contains(token)) return;
+    final updated = [...tokens.skip(tokens.length > 2 ? tokens.length - 2 : 0), token];
+    await _updateTokens(current, updated);
+  }
+
+  Future<void> unregisterNotificationToken(String token) async {
+    final current = await refreshUser();
+    final tokens = current.notificationTokens;
+    if (!tokens.contains(token)) return;
+    await _updateTokens(current, tokens.where((t) => t != token).toList());
+  }
+
+  Future<void> _updateTokens(User current, List<String> tokens) async {
+    final body = Map<String, dynamic>.from(current.json);
+    final attributes = current.attributes;
+    if (tokens.isEmpty) {
+      attributes.remove('notificationTokens');
+    } else {
+      attributes['notificationTokens'] = tokens.join(',');
+    }
+    body['attributes'] = attributes;
+    final response = await _send(() => _client.put(
+          _uri('api/users/${current.id}'),
+          headers: _headers(json: true),
+          body: jsonEncode(body),
+        ));
+    if (response.statusCode != 200) throw _error(response);
+    user = User(jsonDecode(utf8.decode(response.bodyBytes)));
+  }
+}

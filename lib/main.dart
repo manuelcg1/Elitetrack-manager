@@ -1,69 +1,64 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:rate_my_app/rate_my_app.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
 import 'package:elite_track/app_config.dart';
 import 'package:elite_track/firebase_options.dart';
-import 'package:elite_track/main_screen.dart';
+import 'package:elite_track/push_service.dart';
+import 'package:elite_track/screens/start_screen.dart';
+
+const eliteNavy = Color(0xFF0B1F33);
+const eliteGreen = Color(0xFF39FF14);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-  runApp(MainApp());
+  await initializeDateFormatting('es');
+  await PushService.instance.init();
+  runApp(const MainApp());
 }
 
-final GlobalKey<ScaffoldMessengerState> messengerKey = GlobalKey<ScaffoldMessengerState>();
+final GlobalKey<ScaffoldMessengerState> messengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-class MainApp extends StatefulWidget {
+void showMessage(String text) {
+  messengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
+}
+
+class MainApp extends StatelessWidget {
   const MainApp({super.key});
 
-  @override
-  State<MainApp> createState() => _MainAppState();
-}
-
-class _MainAppState extends State<MainApp> {
-  RateMyApp rateMyApp = RateMyApp();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await rateMyApp.init();
-      if (mounted && rateMyApp.shouldOpenDialog) {  
-        rateMyApp.showRateDialog(context);
-      }
-    });
+  ThemeData _theme(Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: eliteNavy,
+      brightness: brightness,
+    ).copyWith(
+      secondary: brightness == Brightness.dark ? eliteGreen : const Color(0xFF1E8C0A),
+    );
+    return ThemeData(colorScheme: scheme, useMaterial3: true);
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: AppConfig.name,
+      debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: messengerKey,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.light,
-        ),
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: MainScreen(),
-      builder: (context, child) {
-        final brightness = MediaQuery.of(context).platformBrightness;
-        SystemChrome.setSystemUIOverlayStyle(
-          SystemUiOverlayStyle(
-            statusBarIconBrightness: brightness == Brightness.dark ? Brightness.light : Brightness.dark,
-          ),
-        );
-        return child!;
-      },
+      navigatorKey: navigatorKey,
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
+      locale: const Locale('es'),
+      supportedLocales: const [Locale('es')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const StartScreen(),
     );
   }
 }

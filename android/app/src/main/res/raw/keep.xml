@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Evita que el reductor de recursos elimine el sonido del canal de alertas. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/alerta_elitetrack" />
