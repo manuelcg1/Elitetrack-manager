@@ -6,7 +6,7 @@ class AppConfig {
 
   static const serverUrl = String.fromEnvironment(
     'SERVER_URL',
-    defaultValue: 'https://www.elitetrack.site/',
+    defaultValue: 'https://app.elitetrack.site/',
   );
 
   static const deepLinkScheme = String.fromEnvironment(

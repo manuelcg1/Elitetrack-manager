@@ -7,7 +7,7 @@ Esta app ya tiene la marca visible `EliteTrack`, pero antes de publicar debes ce
 La app queda apuntando por defecto a:
 
 ```text
-https://www.elitetrack.site/
+https://app.elitetrack.site/
 ```
 
 Puedes compilar sin parametros extra:
@@ -29,7 +29,7 @@ Si quieres dejar el build totalmente explicito, usa:
 ```powershell
 flutter build apk --release `
   --dart-define=APP_NAME=EliteTrack `
-  --dart-define=SERVER_URL=https://www.elitetrack.site/ `
+  --dart-define=SERVER_URL=https://app.elitetrack.site/ `
   --dart-define=DEEP_LINK_SCHEME=org.traccar.manager
 ```
 
@@ -38,7 +38,7 @@ Para subir a Play Store normalmente conviene generar AAB:
 ```powershell
 flutter build appbundle --release `
   --dart-define=APP_NAME=EliteTrack `
-  --dart-define=SERVER_URL=https://www.elitetrack.site/ `
+  --dart-define=SERVER_URL=https://app.elitetrack.site/ `
   --dart-define=DEEP_LINK_SCHEME=org.traccar.manager
 ```
 
@@ -78,7 +78,7 @@ Ejemplo de preparacion:
 $env:APP_NAME="EliteTrack"
 $env:PACKAGE_ID="com.tuempresa.elitetrack"
 $env:APP_VERSION="1.0.0+1"
-$env:SERVER_URL="https://www.elitetrack.site/"
+$env:SERVER_URL="https://app.elitetrack.site/"
 $env:DEEP_LINK_SCHEME="com.tuempresa.elitetrack"
 $env:ICON_PATH="C:\ruta\a\icon.png"
 $env:KEYSTORE_PASSWORD="cambia-este-password"

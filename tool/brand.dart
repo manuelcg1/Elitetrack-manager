@@ -3,7 +3,7 @@ import 'dart:io';
 const _defaultAppName = 'EliteTrack';
 const _defaultPackageId = 'org.traccar.manager';
 const _defaultVersion = '6.0.5+71';
-const _defaultUrl = 'https://www.elitetrack.site/';
+const _defaultUrl = 'https://app.elitetrack.site/';
 const _defaultDeepLinkScheme = _defaultPackageId;
 
 final appName = _env('APP_NAME', _defaultAppName);
