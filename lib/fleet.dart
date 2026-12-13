@@ -169,7 +169,13 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
   /// Alertas del módulo de Alertas de la plataforma (null = el usuario no
   /// tiene ese módulo). Si existen, son la fuente de la lista de alertas.
   List<Map<String, dynamic>>? _moduleAlerts;
-  bool get usesAlertModule => _moduleAlerts != null;
+
+  /// El servidor tiene la consulta de solo lectura /api/alert-events/assigned
+  /// (null = aún no se sabe).
+  bool? _assignedEvents;
+
+  /// Las alertas salen del módulo de Alertas de la plataforma.
+  bool get usesAlertModule => _assignedEvents == true || _moduleAlerts != null;
   Map<int, List<NotificationRule>> _deviceRules = {};
   DateTime? _rulesLoaded;
   String? error;
@@ -231,6 +237,7 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     geofenceFolders = [];
     _alwaysRules = null;
     _moduleAlerts = null;
+    _assignedEvents = null;
     _deviceRules = {};
     _rulesLoaded = null;
     loaded = false;
@@ -272,7 +279,8 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
 
   // ── Alertas configuradas ──────────────────────────────
 
-  bool get rulesLoaded => _alwaysRules != null || usesAlertModule;
+  /// Hay una lista de tipos configurados que mostrar.
+  bool get rulesLoaded => _moduleAlerts != null || (!usesAlertModule && _alwaysRules != null);
 
   List<NotificationRule> rulesFor(int deviceId) =>
       [...?_alwaysRules, ...?_deviceRules[deviceId]];
@@ -411,7 +419,28 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
   /// servidor que coinciden con sus notificaciones; 3) avisos recibidos en el
   /// teléfono por este usuario.
   Future<List<AlertItem>> alertsBetween(DateTime from, DateTime to, {int? deviceId}) async {
-    if (usesAlertModule) {
+    if (_assignedEvents != false) {
+      try {
+        final events = await _api.alertEvents(from, to, deviceId: deviceId, assigned: true);
+        _assignedEvents = true;
+        alertsFromPhone = false;
+        return events.map((e) {
+          final id = (e['deviceId'] as num?)?.toInt();
+          return AlertItem.fromAlertEvent(e, devices[id]?.name);
+        }).toList()
+          ..sort((a, b) => b.time.compareTo(a.time));
+      } on ApiException catch (e) {
+        // Servidor sin la consulta de solo lectura: se usa la del módulo.
+        if (e.statusCode == 404 || e.statusCode == 405) {
+          _assignedEvents = false;
+        } else if (!e.forbidden) {
+          rethrow;
+        }
+      } catch (_) {
+        // sin conexión
+      }
+    }
+    if (_assignedEvents != true && _moduleAlerts != null) {
       try {
         final events = await _api.alertEvents(from, to, deviceId: deviceId);
         alertsFromPhone = false;

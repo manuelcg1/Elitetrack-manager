@@ -204,9 +204,11 @@ class TraccarApi {
   }
 
   /// Eventos del módulo de Alertas de la plataforma (solo los de las alertas
-  /// configuradas allí que el usuario puede ver). Requiere el menú "alerts".
-  Future<List<Map<String, dynamic>>> alertEvents(DateTime from, DateTime to, {int? deviceId}) async {
-    final data = await _getJson('api/alert-events', {
+  /// configuradas allí). Con [assigned], la consulta de solo lectura de los
+  /// vehículos asignados (no pide el menú "alerts"); si no, la del módulo.
+  Future<List<Map<String, dynamic>>> alertEvents(DateTime from, DateTime to,
+      {int? deviceId, bool assigned = false}) async {
+    final data = await _getJson(assigned ? 'api/alert-events/assigned' : 'api/alert-events', {
       'dateFrom': from.toUtc().toIso8601String(),
       'dateTo': to.toUtc().toIso8601String(),
       'limit': '500',
