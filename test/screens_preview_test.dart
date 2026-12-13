@@ -15,6 +15,7 @@ import 'package:elite_track/screens/live_map_screen.dart';
 import 'package:elite_track/screens/stops_screen.dart';
 import 'package:elite_track/screens/vehicle_screen.dart';
 import 'package:elite_track/screens/login_screen.dart';
+import 'package:elite_track/screens/manual_screen.dart';
 import 'package:elite_track/screens/more_screen.dart';
 import 'package:elite_track/screens/vehicles_screen.dart';
 import 'package:elite_track/theme/brand.dart';
@@ -145,6 +146,7 @@ void main() {
     'alertas': () => const AlertsScreen(),
     'mas': () => const MoreScreen(),
     'soporte': () => const SupportScreen(),
+    'manual': () => const ManualScreen(),
     'inicio': () => const Scaffold(body: DashboardScreen()),
     'detalle': () => const VehicleScreen(deviceId: 3),
     'mapa': () => const Scaffold(body: LiveMapScreen()),
@@ -167,6 +169,16 @@ void main() {
     await tester.tap(find.text('Clientes'));
     await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/geocercas.png'));
+  });
+
+  testWidgets('Pantalla manual abierto', skip: !const bool.fromEnvironment('PREVIEWS'), (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(const ManualScreen()));
+    await tester.tap(find.text('Mapa en vivo y geocercas'));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/manual_abierto.png'));
   });
 
   for (final entry in screens.entries) {

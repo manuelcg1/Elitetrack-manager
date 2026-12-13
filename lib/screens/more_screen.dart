@@ -9,6 +9,7 @@ import 'package:elite_track/main.dart';
 import 'package:elite_track/push_service.dart';
 import 'package:elite_track/screens/alerts_screen.dart';
 import 'package:elite_track/screens/login_screen.dart';
+import 'package:elite_track/screens/manual_screen.dart';
 import 'package:elite_track/screens/route_screen.dart';
 import 'package:elite_track/screens/stops_screen.dart';
 import 'package:elite_track/screens/vehicles_screen.dart';
@@ -130,7 +131,7 @@ class MoreScreen extends StatelessWidget {
               showAboutDialog(
                 context: context,
                 applicationName: AppConfig.name,
-                applicationVersion: '1.1.1',
+                applicationVersion: AppConfig.version,
                 applicationIcon: const EliteLogo(size: 48),
                 applicationLegalese: 'Basada en Traccar Manager (Apache License 2.0).\n'
                     'Copyright Anton Tananaev y colaboradores.\n'
@@ -152,7 +153,7 @@ class MoreScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Center(
-            child: Text('${AppConfig.name} 1.1.1 · ${TraccarApi.instance.baseUri.host}',
+            child: Text('${AppConfig.name} ${AppConfig.version} · ${TraccarApi.instance.baseUri.host}',
                 style: const TextStyle(fontSize: 12, color: Brand.muted)),
           ),
         ],
@@ -406,6 +407,17 @@ class SupportScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _contact(
+            icon: BrandIcons.book,
+            title: 'Manual de usuario',
+            value: 'Cómo usar la app, paso a paso',
+            color: Brand.greenDark,
+            tint: Brand.greenTint,
+            internal: true,
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const ManualScreen())),
+          ),
+          const SizedBox(height: 10),
+          _contact(
             icon: BrandIcons.globe,
             title: 'Plataforma web',
             value: Uri.parse(AppConfig.supportWeb).host,
@@ -424,6 +436,7 @@ class SupportScreen extends StatelessWidget {
     Color color = Brand.navy,
     Color tint = Brand.soft,
     bool highlight = false,
+    bool internal = false,
   }) =>
       BrandCard(
         radius: 16,
@@ -440,7 +453,8 @@ class SupportScreen extends StatelessWidget {
               Text(value, style: const TextStyle(fontSize: 13, color: Brand.muted)),
             ]),
           ),
-          BrandIcon(BrandIcons.external, size: 18, color: highlight ? Brand.greenDark : Brand.muted),
+          BrandIcon(internal ? BrandIcons.chevronRight : BrandIcons.external,
+              size: 18, color: highlight ? Brand.greenDark : Brand.muted),
         ]),
       );
 }

@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'dart:io';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:elite_track/app_config.dart';
 
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/models.dart';
@@ -81,5 +85,10 @@ void main() {
   test('Administración solo para administradores', () {
     expect(User({'administrator': false, 'menuKeys': ['reports', 'geofences', 'settings']}).canAdminister, isFalse);
     expect(User({'administrator': true}).canAdminister, isTrue);
+  });
+
+  test('la versión visible coincide con pubspec.yaml', () {
+    final line = File('pubspec.yaml').readAsLinesSync().firstWhere((l) => l.startsWith('version:'));
+    expect(line.split(':')[1].trim().split('+').first, AppConfig.version);
   });
 }
