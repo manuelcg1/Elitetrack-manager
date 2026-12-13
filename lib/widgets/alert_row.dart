@@ -37,7 +37,11 @@ class AlertRow extends StatelessWidget {
     return BrandCard(
       radius: 14,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: item.eventId == null ? null : () => openEventLocation(item.eventId!),
+      onTap: item.positionId != null
+          ? () => openAlertLocation(item)
+          : item.eventId == null
+              ? null
+              : () => openEventLocation(item.eventId!),
       child: Row(children: [
         IconTile(alertIcon(item), color: item.level.color, background: item.level.tint),
         const SizedBox(width: 12),

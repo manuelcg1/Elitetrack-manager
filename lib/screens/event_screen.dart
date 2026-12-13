@@ -16,13 +16,16 @@ class EventScreen extends StatelessWidget {
   final TraccarEvent event;
   final Position position;
 
-  const EventScreen({super.key, required this.event, required this.position});
+  /// Para eventos del módulo de Alertas: título, nivel y hora ya resueltos.
+  final AlertItem? alert;
+
+  const EventScreen({super.key, required this.event, required this.position, this.alert});
 
   @override
   Widget build(BuildContext context) {
     final fleet = Fleet.instance;
     final device = fleet.devices[event.deviceId];
-    final item = AlertItem.fromEvent(event, device?.name);
+    final item = alert ?? AlertItem.fromEvent(event, device?.name);
     final point = latLngOf(position);
     final canVehicles = TraccarApi.instance.user?.canSeeVehicles ?? false;
     return Scaffold(

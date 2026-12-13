@@ -56,11 +56,7 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = TraccarApi.instance.user;
     final vehicles = user?.canSeeVehicles ?? false;
-    final role = user?.administrator == true
-        ? 'Administrador'
-        : (user?.canAdminister ?? false)
-            ? 'Gestor'
-            : 'Cliente';
+    final role = user?.administrator == true ? 'Administrador' : 'Cliente';
     final initials = (user?.name ?? '')
         .trim()
         .split(RegExp(r'\s+'))

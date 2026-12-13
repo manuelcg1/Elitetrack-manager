@@ -62,4 +62,24 @@ void main() {
     expect(fleet.geofences.first.folderId, 5);
     expect(fleet.geofences.last.folderId, 0);
   });
+
+  test('evento del módulo de Alertas', () {
+    final item = AlertItem.fromAlertEvent({
+      'alertName': 'Exceso de velocidad 80',
+      'type': 'speed',
+      'severity': 'high',
+      'deviceId': 3,
+      'positionId': 55,
+      'eventTime': '2026-12-12T15:00:00Z',
+    }, 'Unidad 03');
+    expect(item.title, 'Exceso de velocidad 80');
+    expect(item.level, AlertLevel.critical);
+    expect(item.positionId, 55);
+    expect(item.deviceName, 'Unidad 03');
+  });
+
+  test('Administración solo para administradores', () {
+    expect(User({'administrator': false, 'menuKeys': ['reports', 'geofences', 'settings']}).canAdminister, isFalse);
+    expect(User({'administrator': true}).canAdminister, isTrue);
+  });
 }

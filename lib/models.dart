@@ -20,17 +20,9 @@ class User {
     return administrator;
   }
 
-  /// Secciones de la web que se abren en "Administración".
-  static const adminMenuKeys = [
-    'settings',
-    'geofences',
-    'reports',
-    'roles',
-    'monitoring',
-  ];
-
-  bool get canAdminister =>
-      administrator || adminMenuKeys.any((key) => hasMenu(key));
+  /// "Administración" (la plataforma web dentro de la app) solo para
+  /// administradores.
+  bool get canAdminister => administrator;
 
   bool get canSeeVehicles => hasMenu('map') || hasMenu('vehicles');
 

@@ -67,6 +67,16 @@ class PushHistory {
     await prefs.setStringList(_key, list.take(_limit).toList());
   }
 
+  /// Los avisos guardados son del usuario que inició sesión: si entra otro
+  /// usuario en este teléfono, se borran.
+  static Future<void> useFor(int userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getInt('push_history_user') != userId) {
+      await prefs.remove(_key);
+      await prefs.setInt('push_history_user', userId);
+    }
+  }
+
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);

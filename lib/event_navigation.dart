@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:elite_track/fleet.dart';
 import 'package:elite_track/main.dart';
+import 'package:elite_track/models.dart';
 import 'package:elite_track/screens/event_screen.dart';
 import 'package:elite_track/traccar_api.dart';
 
@@ -31,6 +33,31 @@ Future<void> openEventLocation(int eventId) async {
     } else {
       _notice(e.message);
     }
+  } catch (_) {
+    showMessage('Sin conexión con el servidor');
+  }
+}
+
+/// Abre la ubicación de un evento del módulo de Alertas (por su posición).
+Future<void> openAlertLocation(AlertItem item) async {
+  try {
+    final position = await TraccarApi.instance.position(item.positionId!);
+    if (position == null || !position.valid) {
+      _notice('No se encontró la posición de esta alerta.');
+      return;
+    }
+    final event = TraccarEvent({
+      'id': 0,
+      'type': 'alert',
+      'deviceId': item.deviceId ?? position.deviceId,
+      'positionId': item.positionId,
+      'eventTime': item.time.toUtc().toIso8601String(),
+    });
+    navigatorKey.currentState?.push(MaterialPageRoute(
+      builder: (_) => EventScreen(event: event, position: position, alert: item),
+    ));
+  } on ApiException catch (e) {
+    _notice(e.message);
   } catch (_) {
     showMessage('Sin conexión con el servidor');
   }

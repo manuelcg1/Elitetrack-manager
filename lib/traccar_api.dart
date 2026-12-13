@@ -203,6 +203,24 @@ class TraccarApi {
       ..sort((a, b) => (b.eventTime ?? DateTime(0)).compareTo(a.eventTime ?? DateTime(0)));
   }
 
+  /// Eventos del módulo de Alertas de la plataforma (solo los de las alertas
+  /// configuradas allí que el usuario puede ver). Requiere el menú "alerts".
+  Future<List<Map<String, dynamic>>> alertEvents(DateTime from, DateTime to, {int? deviceId}) async {
+    final data = await _getJson('api/alert-events', {
+      'dateFrom': from.toUtc().toIso8601String(),
+      'dateTo': to.toUtc().toIso8601String(),
+      'limit': '500',
+      if (deviceId != null) 'deviceId': '$deviceId',
+    }) as List;
+    return data.cast<Map<String, dynamic>>();
+  }
+
+  /// Alertas configuradas en el módulo de Alertas de la plataforma.
+  Future<List<Map<String, dynamic>>> alertConfigs() async {
+    final data = await _getJson('api/alerts') as List;
+    return data.cast<Map<String, dynamic>>();
+  }
+
   /// Última posición de cada vehículo del usuario.
   Future<List<Position>> latestPositions() async {
     final data = await _getJson('api/positions') as List;

@@ -49,6 +49,9 @@ class AlertItem {
   final int? eventId;
   final AlertLevel level;
 
+  /// Eventos del módulo de Alertas: se abren por su posición.
+  final int? positionId;
+
   AlertItem({
     required this.title,
     required this.type,
@@ -58,6 +61,7 @@ class AlertItem {
     this.deviceName,
     this.detail,
     this.eventId,
+    this.positionId,
   });
 
   String get subtitle => deviceName ?? detail ?? '';
@@ -73,6 +77,33 @@ class AlertItem {
       time: (e.eventTime ?? DateTime.now()).toLocal(),
       eventId: e.id,
       level: levelOf(e),
+    );
+  }
+
+  /// Evento del módulo de Alertas de la plataforma.
+  static AlertItem fromAlertEvent(Map<String, dynamic> e, String? deviceName) {
+    final name = (e['alertName'] as String?)?.trim();
+    final message = (e['message'] as String?)?.trim();
+    final title = (name != null && name.isNotEmpty)
+        ? name
+        : (message != null && message.isNotEmpty)
+            ? message
+            : (e['type'] as String? ?? 'Alerta');
+    final severity = e['severity'] as String? ?? '';
+    final positionId = (e['positionId'] as num?)?.toInt() ?? 0;
+    return AlertItem(
+      title: title,
+      type: title,
+      deviceId: (e['deviceId'] as num?)?.toInt(),
+      deviceName: deviceName ?? e['deviceName'] as String?,
+      detail: message,
+      time: (DateTime.tryParse('${e['eventTime']}') ?? DateTime.now()).toLocal(),
+      positionId: positionId > 0 ? positionId : null,
+      level: switch (severity) {
+        'critical' || 'high' => AlertLevel.critical,
+        'medium' => AlertLevel.warning,
+        _ => AlertLevel.info,
+      },
     );
   }
 
@@ -134,6 +165,11 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
   /// ("todos los dispositivos") y las vinculadas a cada vehículo o grupo.
   /// null = aún no cargadas (o no se pudieron cargar): no se filtra.
   List<NotificationRule>? _alwaysRules;
+
+  /// Alertas del módulo de Alertas de la plataforma (null = el usuario no
+  /// tiene ese módulo). Si existen, son la fuente de la lista de alertas.
+  List<Map<String, dynamic>>? _moduleAlerts;
+  bool get usesAlertModule => _moduleAlerts != null;
   Map<int, List<NotificationRule>> _deviceRules = {};
   DateTime? _rulesLoaded;
   String? error;
@@ -144,6 +180,7 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription? _socketSub;
   Timer? _reconnect;
   Timer? _alertsTimer;
+  Timer? _alertReload;
   int _retry = 0;
 
   bool get canReports => _api.user?.hasMenu('reports') ?? false;
@@ -171,6 +208,7 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     _running = true;
     WidgetsBinding.instance.addObserver(this);
     PushService.instance.received.addListener(_onPush);
+    await PushHistory.useFor(_api.user?.id ?? 0);
     await refresh();
     _connect();
     _alertsTimer = Timer.periodic(const Duration(minutes: 2), (_) => loadAlerts());
@@ -181,6 +219,7 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     PushService.instance.received.removeListener(_onPush);
     _alertsTimer?.cancel();
+    _alertReload?.cancel();
     _reconnect?.cancel();
     _socketSub?.cancel();
     _socket?.sink.close();
@@ -191,6 +230,7 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     geofences = [];
     geofenceFolders = [];
     _alwaysRules = null;
+    _moduleAlerts = null;
     _deviceRules = {};
     _rulesLoaded = null;
     loaded = false;
@@ -226,17 +266,35 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
 
   // ── Alertas configuradas ──────────────────────────────
 
-  bool get rulesLoaded => _alwaysRules != null;
+  bool get rulesLoaded => _alwaysRules != null || usesAlertModule;
 
   List<NotificationRule> rulesFor(int deviceId) =>
       [...?_alwaysRules, ...?_deviceRules[deviceId]];
 
   /// true si el evento corresponde a una alerta configurada para su vehículo.
   bool isConfigured(TraccarEvent e) =>
-      !rulesLoaded || rulesFor(e.deviceId).any((r) => r.matches(e));
+      _alwaysRules != null && rulesFor(e.deviceId).any((r) => r.matches(e));
 
   /// Nombres de los tipos configurados (para el vehículo o para todos).
   List<String> configuredTypes({int? deviceId}) {
+    final module = _moduleAlerts;
+    if (module != null) {
+      final group = deviceId == null ? 0 : (devices[deviceId]?.groupId ?? 0);
+      List<int> ids(Object? v) => ((v as List?) ?? []).map((e) => (e as num).toInt()).toList();
+      return module
+          .where((a) => a['active'] != false)
+          .where((a) {
+            if (deviceId == null) return true;
+            final d = ids(a['deviceIds']);
+            final g = ids(a['groupIds']);
+            if (d.isEmpty && g.isEmpty) return true;
+            return d.contains(deviceId) || (group > 0 && g.contains(group));
+          })
+          .map((a) => '${a['name'] ?? a['type'] ?? 'Alerta'}'.trim())
+          .toSet()
+          .toList()
+        ..sort();
+    }
     final rules = deviceId != null
         ? rulesFor(deviceId)
         : [...?_alwaysRules, for (final list in _deviceRules.values) ...list];
@@ -251,6 +309,15 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     if (_rulesLoaded != null &&
         DateTime.now().difference(_rulesLoaded!) < const Duration(minutes: 30)) {
       return;
+    }
+    if (_api.user?.hasMenu('alerts') ?? false) {
+      try {
+        _moduleAlerts = await _api.alertConfigs();
+        _rulesLoaded = DateTime.now();
+        return;
+      } catch (_) {
+        _moduleAlerts = null;
+      }
     }
     try {
       final all = await _api.notificationRules();
@@ -329,10 +396,26 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     if (notify) notifyListeners();
   }
 
-  /// Alertas de un período: del servidor si el perfil tiene reportes,
-  /// si no, de los avisos recibidos en el teléfono.
+  /// Alertas de un período. Solo las de alertas configuradas en la plataforma:
+  /// 1) eventos del módulo de Alertas si el perfil lo tiene; 2) eventos del
+  /// servidor que coinciden con sus notificaciones; 3) avisos recibidos en el
+  /// teléfono por este usuario.
   Future<List<AlertItem>> alertsBetween(DateTime from, DateTime to, {int? deviceId}) async {
-    if (canReports) {
+    if (usesAlertModule) {
+      try {
+        final events = await _api.alertEvents(from, to, deviceId: deviceId);
+        alertsFromPhone = false;
+        return events.map((e) {
+          final id = (e['deviceId'] as num?)?.toInt();
+          return AlertItem.fromAlertEvent(e, devices[id]?.name);
+        }).toList()
+          ..sort((a, b) => b.time.compareTo(a.time));
+      } on ApiException catch (e) {
+        if (!e.forbidden) rethrow;
+      } catch (_) {
+        // sin conexión: se usan los avisos del teléfono
+      }
+    } else if (canReports && (_alwaysRules != null)) {
       try {
         final events = await _api.eventsBetween(from, to, deviceId: deviceId);
         alertsFromPhone = false;
@@ -417,7 +500,10 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
       changed = true;
     }
     final events = (data['events'] as List?) ?? const [];
-    if (events.isNotEmpty && canReports) {
+    if (events.isNotEmpty && usesAlertModule) {
+      _alertReload?.cancel();
+      _alertReload = Timer(const Duration(seconds: 3), loadAlerts);
+    } else if (events.isNotEmpty && canReports && _alwaysRules != null) {
       for (final e in events) {
         final event = TraccarEvent(e as Map<String, dynamic>);
         if (!isConfigured(event)) continue;
