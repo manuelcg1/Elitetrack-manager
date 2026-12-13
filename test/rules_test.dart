@@ -8,6 +8,7 @@ import 'package:elite_track/app_config.dart';
 
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/models.dart';
+import 'package:elite_track/push_service.dart';
 
 void main() {
   test('alarma solo coincide con los tipos elegidos', () {
@@ -90,5 +91,15 @@ void main() {
   test('la versión visible coincide con pubspec.yaml', () {
     final line = File('pubspec.yaml').readAsLinesSync().firstWhere((l) => l.startsWith('version:'));
     expect(line.split(':')[1].trim().split('+').first, AppConfig.version);
+  });
+
+  test('aviso del módulo de Alertas guarda su ubicación', () {
+    final r = PushRecord.fromJson(
+        PushRecord('Exceso', 'CNJ-129', null, DateTime(2026), positionId: 55, deviceId: 7).toJson());
+    expect(r.positionId, 55);
+    expect(r.hasLocation, isTrue);
+    final item = AlertItem.fromPush(r);
+    expect(item.positionId, 55);
+    expect(item.deviceId, 7);
   });
 }

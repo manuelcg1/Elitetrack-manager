@@ -107,15 +107,18 @@ class AlertItem {
     );
   }
 
-  static AlertItem fromPush(PushRecord r) {
+  static AlertItem fromPush(PushRecord r, {String? deviceName}) {
     final title = r.title.replaceFirst('📡 ', '');
     final lower = title.toLowerCase();
     return AlertItem(
       title: title,
       type: title,
       detail: r.body,
+      deviceId: r.deviceId,
+      deviceName: deviceName,
       time: r.received.toLocal(),
       eventId: r.eventId,
+      positionId: r.positionId,
       level: lower.contains('jammer') || lower.contains('sos') || lower.contains('alarma')
           ? AlertLevel.critical
           : lower.contains('velocidad') || lower.contains('geocerca')

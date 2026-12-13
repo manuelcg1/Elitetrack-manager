@@ -21,12 +21,21 @@ class PushRecord {
   final int? eventId;
   final DateTime received;
 
-  PushRecord(this.title, this.body, this.eventId, this.received);
+  /// Avisos del módulo de Alertas: posición y vehículo de la alerta.
+  final int? positionId;
+  final int? deviceId;
+
+  PushRecord(this.title, this.body, this.eventId, this.received, {this.positionId, this.deviceId});
+
+  /// Se puede abrir su ubicación.
+  bool get hasLocation => eventId != null || positionId != null;
 
   Map<String, dynamic> toJson() => {
         'title': title,
         'body': body,
         'eventId': eventId,
+        'positionId': positionId,
+        'deviceId': deviceId,
         'received': received.toIso8601String(),
       };
 
@@ -35,16 +44,24 @@ class PushRecord {
         json['body'] ?? '',
         (json['eventId'] as num?)?.toInt(),
         DateTime.tryParse(json['received'] ?? '') ?? DateTime.now(),
+        positionId: (json['positionId'] as num?)?.toInt(),
+        deviceId: (json['deviceId'] as num?)?.toInt(),
       );
 
   /// Admite los dos formatos del servidor: con "notification" (Android dibuja
   /// el aviso) o solo datos (notificator.firebase.androidDataOnly).
-  factory PushRecord.fromMessage(RemoteMessage message) => PushRecord(
-        message.notification?.title ?? message.data['title']?.toString() ?? 'EliteTrack',
-        message.notification?.body ?? message.data['body']?.toString() ?? '',
-        int.tryParse(message.data['eventId']?.toString() ?? ''),
-        message.sentTime ?? DateTime.now(),
-      );
+  factory PushRecord.fromMessage(RemoteMessage message) {
+    int? number(String key) => int.tryParse(message.data[key]?.toString() ?? '');
+    final positionId = number('positionId');
+    return PushRecord(
+      message.notification?.title ?? message.data['title']?.toString() ?? 'EliteTrack',
+      message.notification?.body ?? message.data['body']?.toString() ?? '',
+      number('eventId'),
+      message.sentTime ?? DateTime.now(),
+      positionId: positionId != null && positionId > 0 ? positionId : null,
+      deviceId: number('deviceId'),
+    );
+  }
 }
 
 class PushHistory {
@@ -113,7 +130,7 @@ Future<void> showAlertNotification(
     id: id,
     title: record.title,
     body: record.body,
-    payload: record.eventId?.toString(),
+    payload: jsonEncode(record.toJson()),
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
         channel.id,
@@ -138,13 +155,13 @@ class PushService {
   final _messaging = FirebaseMessaging.instance;
   final _local = FlutterLocalNotificationsPlugin();
 
-  /// Evento que el usuario tocó en una notificación (eventId).
-  final openEvent = StreamController<int>.broadcast();
+  /// Aviso que el usuario tocó (para abrir la ubicación de la alerta).
+  final openEvent = StreamController<PushRecord>.broadcast();
 
   /// Avisa a la lista de alertas que llegó algo nuevo.
   final received = ValueNotifier<int>(0);
 
-  int? _pendingEventId;
+  PushRecord? _pending;
   StreamSubscription<String>? _tokenSubscription;
 
   static const channel = AndroidNotificationChannel(
@@ -166,8 +183,8 @@ class PushService {
         android: AndroidInitializationSettings('ic_stat_notify'),
       ),
       onDidReceiveNotificationResponse: (response) {
-        final id = int.tryParse(response.payload ?? '');
-        if (id != null) _emitOpen(id);
+        final record = _fromPayload(response.payload);
+        if (record != null) _emitOpen(record);
       },
     );
     final android = _local.resolvePlatformSpecificImplementation<
@@ -177,37 +194,45 @@ class PushService {
     // App abierta desde una notificación local (aviso recibido en primer plano).
     final launch = await _local.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
-      final id = int.tryParse(launch?.notificationResponse?.payload ?? '');
-      if (id != null) _pendingEventId = id;
+      _pending = _fromPayload(launch?.notificationResponse?.payload) ?? _pending;
     }
 
     // App abierta desde una notificación de Firebase con la app cerrada.
     final initial = await _messaging.getInitialMessage();
-    final initialId = int.tryParse(initial?.data['eventId']?.toString() ?? '');
-    if (initialId != null) _pendingEventId = initialId;
+    if (initial != null) _pending = PushRecord.fromMessage(initial);
 
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      final id = int.tryParse(message.data['eventId']?.toString() ?? '');
-      if (id != null) _emitOpen(id);
-    });
+    FirebaseMessaging.onMessageOpenedApp.listen((message) => _emitOpen(PushRecord.fromMessage(message)));
 
     // En primer plano Firebase no muestra nada: se muestra con el mismo canal.
     FirebaseMessaging.onMessage.listen(_showForeground);
   }
 
-  void _emitOpen(int eventId) {
-    if (openEvent.hasListener) {
-      openEvent.add(eventId);
-    } else {
-      _pendingEventId = eventId;
+  /// El payload de los avisos locales: el aviso en JSON (versiones
+  /// anteriores guardaban solo el eventId).
+  static PushRecord? _fromPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    final id = int.tryParse(payload);
+    if (id != null) return PushRecord('EliteTrack', '', id, DateTime.now());
+    try {
+      return PushRecord.fromJson(jsonDecode(payload) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
     }
   }
 
-  /// Evento pendiente de abrir (la app se abrió tocando una notificación).
-  int? takePendingEvent() {
-    final id = _pendingEventId;
-    _pendingEventId = null;
-    return id;
+  void _emitOpen(PushRecord record) {
+    if (openEvent.hasListener) {
+      openEvent.add(record);
+    } else {
+      _pending = record;
+    }
+  }
+
+  /// Aviso pendiente de abrir (la app se abrió tocando una notificación).
+  PushRecord? takePendingEvent() {
+    final record = _pending;
+    _pending = null;
+    return record;
   }
 
   Future<void> _showForeground(RemoteMessage message) async {

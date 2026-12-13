@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/main.dart';
 import 'package:elite_track/models.dart';
+import 'package:elite_track/push_service.dart';
+import 'package:elite_track/screens/home_screen.dart';
 import 'package:elite_track/screens/event_screen.dart';
 import 'package:elite_track/traccar_api.dart';
 
@@ -36,6 +38,18 @@ Future<void> openEventLocation(int eventId) async {
   } catch (_) {
     showMessage('Sin conexión con el servidor');
   }
+}
+
+/// Abre lo que corresponde a un aviso tocado: la ubicación del evento de
+/// Traccar, la de la alerta del módulo de Alertas o, si no trae ubicación, la
+/// pestaña Alertas.
+Future<void> openPush(PushRecord record) async {
+  if (record.positionId != null) {
+    final device = record.deviceId == null ? null : Fleet.instance.devices[record.deviceId];
+    return openAlertLocation(AlertItem.fromPush(record, deviceName: device?.name));
+  }
+  if (record.eventId != null) return openEventLocation(record.eventId!);
+  HomeNav.go(HomeTab.alertas);
 }
 
 /// Abre la ubicación de un evento del módulo de Alertas (por su posición).

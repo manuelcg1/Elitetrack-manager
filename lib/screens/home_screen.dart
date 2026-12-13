@@ -55,7 +55,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final List<_Section> _sections;
   final _built = <HomeTab, Widget>{};
-  StreamSubscription<int>? _openSubscription;
+  StreamSubscription<PushRecord>? _openSubscription;
 
   @override
   void initState() {
@@ -74,10 +74,10 @@ class _HomeScreenState extends State<HomeScreen> {
     HomeNav.tab.addListener(_changed);
     Fleet.instance.addListener(_changed);
     Fleet.instance.start();
-    _openSubscription = PushService.instance.openEvent.stream.listen(openEventLocation);
+    _openSubscription = PushService.instance.openEvent.stream.listen(openPush);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final pending = PushService.instance.takePendingEvent();
-      if (pending != null) openEventLocation(pending);
+      if (pending != null) openPush(pending);
       final error = await PushService.instance.registerForUser();
       if (error != null) showMessage(error);
     });
