@@ -236,7 +236,13 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     loaded = false;
   }
 
-  void _onPush() => loadAlerts();
+  /// Un aviso nuevo: se recarga ya y otra vez a los pocos segundos, por si el
+  /// servidor aún no había guardado el evento.
+  void _onPush() {
+    loadAlerts();
+    _alertReload?.cancel();
+    _alertReload = Timer(const Duration(seconds: 5), loadAlerts);
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -392,7 +398,11 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> loadAlerts({bool notify = true}) async {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
-    todayAlerts = await alertsBetween(start, now);
+    try {
+      todayAlerts = await alertsBetween(start, now);
+    } catch (_) {
+      // se conserva la lista anterior
+    }
     if (notify) notifyListeners();
   }
 
@@ -419,10 +429,17 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
       try {
         final events = await _api.eventsBetween(from, to, deviceId: deviceId);
         alertsFromPhone = false;
-        return events
+        final items = events
             .where(isConfigured)
             .map((e) => AlertItem.fromEvent(e, devices[e.deviceId]?.name))
             .toList();
+        if (deviceId != null) return items;
+        // Los avisos del módulo de Alertas no son eventos de Traccar: se suman
+        // los recibidos en el teléfono por este usuario.
+        final ids = items.map((i) => i.eventId).whereType<int>().toSet();
+        final pushes = await _phoneAlerts(from, to);
+        return [...items, ...pushes.where((p) => p.eventId == null || !ids.contains(p.eventId))]
+          ..sort((a, b) => b.time.compareTo(a.time));
       } on ApiException catch (e) {
         if (!e.forbidden) rethrow;
       } catch (_) {
@@ -431,6 +448,10 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
     }
     alertsFromPhone = true;
     if (deviceId != null) return [];
+    return _phoneAlerts(from, to);
+  }
+
+  Future<List<AlertItem>> _phoneAlerts(DateTime from, DateTime to) async {
     final history = await PushHistory.load();
     return history
         .where((r) => r.received.isAfter(from) && r.received.isBefore(to.add(const Duration(minutes: 1))))

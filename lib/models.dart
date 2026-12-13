@@ -15,6 +15,7 @@ class User {
   /// Igual que useMenuAccess de la web: si el servidor no envía menuKeys,
   /// decide el flag de administrador.
   bool hasMenu(String key) {
+    if (administrator) return true;
     final keys = json['menuKeys'];
     if (keys is List) return keys.contains(key);
     return administrator;
