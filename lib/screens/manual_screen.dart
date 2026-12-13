@@ -80,6 +80,7 @@ const _sections = [
       '**Filtrar:** el botón de filtro muestra solo los vehículos en movimiento, detenidos, sin señal o con alerta. Las etiquetas debajo de la barra indican cuántos hay de cada estado.',
       '**Ver un vehículo:** tócalo en el mapa. Abajo aparece un panel con su estado, velocidad y dirección, y los botones Detalle, Recorrido y Alertas.',
       '**Ver toda la flota:** el botón de mira vuelve a encuadrar todos los vehículos.',
+      '**Vista satelital:** el botón del globo cambia entre el mapa de calles y el satelital. También está en el mapa del detalle del vehículo, y la app recuerda tu elección.',
     ]),
     _Sub('Geocercas'),
     _P('El botón de capas aparece solo si tu usuario tiene geocercas asignadas en la plataforma. Al pulsarlo se abre la lista de geocercas:'),

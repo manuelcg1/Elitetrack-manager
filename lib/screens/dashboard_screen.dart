@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'package:elite_track/app_config.dart';
 
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/format.dart';
@@ -38,74 +41,82 @@ class DashboardScreen extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          Stack(children: [
-            Container(
-              height: 160 + top,
-              color: Brand.navy,
-              padding: EdgeInsets.fromLTRB(22, top + 22, 22, 0),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(greeting(),
-                        style: const TextStyle(fontSize: 14, color: Brand.onNavyMuted)),
-                    const SizedBox(height: 4),
-                    Text(vehicles ? 'Tu flota hoy' : 'Tus alertas hoy',
-                        style: Brand.title(26, color: Colors.white)),
-                  ]),
-                ),
-                const EliteLogo(size: 44),
-              ]),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, top + 100, 16, 24),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (vehicles) ...[
-                  _kpis(fleet),
-                  const SizedBox(height: 14),
-                ],
-                if (fleet.error != null && fleet.loaded) ...[
-                  _errorBanner(fleet.error!),
-                  const SizedBox(height: 14),
-                ],
-                _alertsCard(fleet),
-                if (vehicles) ...[
-                  const SizedBox(height: 14),
-                  _miniMap(fleet),
-                ],
-                const SizedBox(height: 18),
-                SectionLabel('Últimas alertas',
-                    trailing: fleet.todayAlerts.isEmpty
-                        ? null
-                        : TextButton(
-                            onPressed: () => HomeNav.go(HomeTab.alertas),
-                            child: const Text('Ver todas')),
-                ),
-                if (!fleet.loaded)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (fleet.todayAlerts.isEmpty)
-                  const BrandCard(
-                    radius: 14,
-                    child: Row(children: [
-                      IconTile(BrandIcons.shield,
-                          color: Brand.greenDark, background: Brand.movingTint),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text('Sin alertas hoy. Todo en orden.',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          Stack(
+            children: [
+              Container(
+                height: 160 + top,
+                color: Brand.navy,
+                padding: EdgeInsets.fromLTRB(22, top + 22, 22, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            greeting(),
+                            style: const TextStyle(fontSize: 14, color: Brand.onNavyMuted),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            vehicles ? 'Tu flota hoy' : 'Tus alertas hoy',
+                            style: Brand.title(26, color: Colors.white),
+                          ),
+                        ],
                       ),
-                    ]),
-                  )
-                else
-                  for (final a in fleet.todayAlerts.take(4)) ...[
-                    AlertRow(a),
-                    const SizedBox(height: 8),
+                    ),
+                    const EliteLogo(size: 44),
                   ],
-              ]),
-            ),
-          ]),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, top + 100, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (vehicles) ...[_kpis(fleet), const SizedBox(height: 14)],
+                    if (fleet.error != null && fleet.loaded) ...[
+                      _errorBanner(fleet.error!),
+                      const SizedBox(height: 14),
+                    ],
+                    _alertsCard(fleet),
+                    if (vehicles) ...[const SizedBox(height: 14), _miniMap(fleet)],
+                    if (!fleet.loaded) ...[
+                      const SizedBox(height: 14),
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    ] else if (fleet.todayAlerts.isEmpty) ...[
+                      const SizedBox(height: 14),
+                      const BrandCard(
+                        radius: 14,
+                        child: Row(
+                          children: [
+                            IconTile(
+                              BrandIcons.shield,
+                              color: Brand.greenDark,
+                              background: Brand.movingTint,
+                            ),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Sin alertas hoy. Todo en orden.',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    const EliteTrackSection(),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -116,60 +127,69 @@ class DashboardScreen extends StatelessWidget {
     final moving = fleet.count(VehicleStatus.moving) + fleet.count(VehicleStatus.alert);
     final offline = fleet.count(VehicleStatus.offline);
     String v(int n) => fleet.loaded ? '$n' : '–';
-    return Row(children: [
-      Expanded(
-        child: StatBox(
-          value: v(total),
-          label: 'Vehículos',
-          size: 28,
-          shadow: true,
-          onTap: () => HomeNav.go(HomeTab.vehiculos),
+    return Row(
+      children: [
+        Expanded(
+          child: StatBox(
+            value: v(total),
+            label: 'Vehículos',
+            size: 28,
+            shadow: true,
+            onTap: () => HomeNav.go(HomeTab.vehiculos),
+          ),
         ),
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: StatBox(
-          value: v(moving),
-          label: 'En movimiento',
-          size: 28,
-          valueColor: Brand.greenDark,
-          shadow: true,
-          onTap: () {
-            VehiclesScreen.filter.value = VehicleStatus.moving;
-            HomeNav.go(HomeTab.vehiculos);
-          },
+        const SizedBox(width: 10),
+        Expanded(
+          child: StatBox(
+            value: v(moving),
+            label: 'En movimiento',
+            size: 28,
+            valueColor: Brand.greenDark,
+            shadow: true,
+            onTap: () {
+              VehiclesScreen.filter.value = VehicleStatus.moving;
+              HomeNav.go(HomeTab.vehiculos);
+            },
+          ),
         ),
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: StatBox(
-          value: v(offline),
-          label: 'Sin señal',
-          size: 28,
-          valueColor: Brand.muted,
-          shadow: true,
-          onTap: () {
-            VehiclesScreen.filter.value = VehicleStatus.offline;
-            HomeNav.go(HomeTab.vehiculos);
-          },
+        const SizedBox(width: 10),
+        Expanded(
+          child: StatBox(
+            value: v(offline),
+            label: 'Sin señal',
+            size: 28,
+            valueColor: Brand.muted,
+            shadow: true,
+            onTap: () {
+              VehiclesScreen.filter.value = VehicleStatus.offline;
+              HomeNav.go(HomeTab.vehiculos);
+            },
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Widget _errorBanner(String text) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: Brand.amberTint, borderRadius: BorderRadius.circular(14)),
-        child: Row(children: [
-          const BrandIcon(BrandIcons.alert, size: 18, color: Brand.amberText),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text,
-                style: const TextStyle(
-                    fontSize: 13, color: Brand.amberText, fontWeight: FontWeight.w600)),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Brand.amberTint, borderRadius: BorderRadius.circular(14)),
+    child: Row(
+      children: [
+        const BrandIcon(BrandIcons.alert, size: 18, color: Brand.amberText),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Brand.amberText,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 
   Widget _alertsCard(Fleet fleet) {
     final groups = groupByType(fleet.todayAlerts);
@@ -177,34 +197,63 @@ class DashboardScreen extends StatelessWidget {
     return BrandCard(
       shadow: true,
       onTap: () => HomeNav.go(HomeTab.alertas),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Expanded(
-            child: Text('Alertas de hoy',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Alertas de hoy',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const Text(
+                'Ver todas',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Brand.greenDark),
+              ),
+            ],
           ),
-          const Text('Ver todas',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: Brand.greenDark)),
-        ]),
-        const SizedBox(height: 12),
-        Row(children: [
-          Text(fleet.loaded ? '$total' : '–',
-              style: Brand.title(40, color: total > 0 ? Brand.red : Brand.greenDark)),
-          const SizedBox(width: 14),
-          Expanded(
-            child: total == 0
-                ? Text(fleet.alertsFromPhone ? 'Avisos recibidos en este teléfono' : 'Sin alertas',
-                    style: const TextStyle(fontSize: 13, color: Brand.muted))
-                : Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final g in groups.take(3))
-                      BrandPill('${g.key} ${g.value.length}',
-                          color: g.value.first.level.text,
-                          background: g.value.first.level.tint),
-                  ]),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                fleet.loaded ? '$total' : '–',
+                style: Brand.title(40, color: total > 0 ? Brand.red : Brand.greenDark),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child:
+                    total == 0
+                        ? Text(
+                          fleet.alertsFromPhone
+                              ? 'Avisos recibidos en este teléfono'
+                              : 'Sin alertas',
+                          style: const TextStyle(fontSize: 13, color: Brand.muted),
+                        )
+                        : Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final g in groups.take(3))
+                              BrandPill(
+                                '${g.key} ${g.value.length}',
+                                color: g.value.first.level.text,
+                                background: g.value.first.level.tint,
+                              ),
+                          ],
+                        ),
+              ),
+            ],
           ),
-        ]),
-      ]),
+          if (total > 0) ...[
+            const SizedBox(height: 10),
+            const Divider(height: 1, color: Brand.divider),
+            const SizedBox(height: 8),
+            AlertRow(fleet.todayAlerts.first, flat: true),
+          ],
+        ],
+      ),
     );
   }
 
@@ -213,60 +262,362 @@ class DashboardScreen extends StatelessWidget {
     for (final d in fleet.sortedDevices) {
       final p = fleet.positions[d.id];
       if (p == null || !p.valid) continue;
-      markers.add(vehicleMarker(
-          device: d, position: p, status: fleet.statusOf(d), showLabel: false));
+      markers.add(
+        vehicleMarker(device: d, position: p, status: fleet.statusOf(d), showLabel: false),
+      );
     }
     final points = markers.map((m) => m.point).toList();
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: SizedBox(
         height: 160,
-        child: Stack(children: [
-          IgnorePointer(
-            child: FlutterMap(
-              key: ValueKey(points.length),
-              options: MapOptions(
-                initialCenter: points.isEmpty ? defaultCenter : points.first,
-                initialZoom: 11,
-                initialCameraFit: points.length > 1
-                    ? CameraFit.coordinates(
-                        coordinates: points, padding: const EdgeInsets.all(36), maxZoom: 15)
-                    : null,
-                interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+        child: Stack(
+          children: [
+            IgnorePointer(
+              child: FlutterMap(
+                key: ValueKey(points.length),
+                options: MapOptions(
+                  initialCenter: points.isEmpty ? defaultCenter : points.first,
+                  initialZoom: 11,
+                  initialCameraFit:
+                      points.length > 1
+                          ? CameraFit.coordinates(
+                            coordinates: points,
+                            padding: const EdgeInsets.all(36),
+                            maxZoom: 15,
+                          )
+                          : null,
+                  interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+                ),
+                children: [brandTiles(), MarkerLayer(markers: markers)],
               ),
-              children: [brandTiles(), MarkerLayer(markers: markers)],
             ),
-          ),
-          Positioned.fill(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(onTap: () => HomeNav.go(HomeTab.mapa)),
+            Positioned.fill(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(onTap: () => HomeNav.go(HomeTab.mapa)),
+              ),
             ),
-          ),
-          Positioned(
-            left: 12,
-            bottom: 12,
-            child: IgnorePointer(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(
-                    color: Brand.navy, borderRadius: BorderRadius.circular(999)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(color: Brand.green, shape: BoxShape.circle),
+            Positioned(
+              left: 12,
+              bottom: 12,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: Brand.navy,
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  const SizedBox(width: 8),
-                  const Text('Ver mapa en vivo',
-                      style: TextStyle(
-                          color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                ]),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(color: Brand.green, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Ver mapa en vivo',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
+            const Positioned(right: 6, bottom: 6, child: IgnorePointer(child: MapCredit())),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Abre WhatsApp de EliteTrack con un mensaje ya escrito.
+Future<void> openWhatsApp(String text) => launchUrl(
+  Uri.parse('https://wa.me/${AppConfig.supportPhone}?text=${Uri.encodeComponent(text)}'),
+  mode: LaunchMode.externalApplication,
+);
+
+/// Parte de Inicio que presenta a EliteTrack (contenido del brochure).
+/// Solo texto, íconos y un GIF liviano del búho (~1 MB, en el APK, sin
+/// descargas): la lista los construye cuando se desplaza hasta ellos, así que
+/// no retrasa la carga de los datos de la flota.
+class EliteTrackSection extends StatelessWidget {
+  const EliteTrackSection({super.key});
+
+  static const _owlBg = Color(0xFFEBEBEB); // mismo gris que el fondo del GIF
+
+  static const _solutions = [
+    (BrandIcons.pin, 'Venta de GPS', 'Equipo propio, instalación, plataforma y capacitación.'),
+    (BrandIcons.rent, 'Alquiler de GPS', 'Para proyectos temporales y menor inversión inicial.'),
+    (BrandIcons.sim, 'Planes de datos', 'SIM, configuración y monitoreo del consumo 24 h.'),
+    (
+      BrandIcons.broadcast,
+      'Retransmisión GPS',
+      'Enviamos tu ubicación a clientes y centros de control.',
+    ),
+    (BrandIcons.plug, 'Integración de equipos', '¿Ya tienes GPS? Los integramos a la plataforma.'),
+  ];
+
+  static const _reasons = [
+    (BrandIcons.pulse, 'Tiempo real', 'Todas tus unidades a la vista.'),
+    (BrandIcons.monitor, 'Plataforma 24/7', 'Desde la computadora o el celular.'),
+    (BrandIcons.shield, 'Información confiable', 'Historial, recorridos, velocidad y eventos.'),
+    (BrandIcons.plug, 'Integración GPS', 'Integramos tus equipos propios.'),
+    (BrandIcons.headset, 'Soporte especializado', 'Atención personalizada y rápida.'),
+    (BrandIcons.bars, 'Escalabilidad', 'Para flotas pequeñas, medianas y grandes.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _owlBanner(
+        kicker: 'ELITETRACK',
+        title: 'Tu operación siempre conectada',
+        text: 'Más que monitorear vehículos, protegemos tu operación.',
+        button: 'Conoce más',
+        buttonColor: Brand.navy,
+        onTap:
+            () => launchUrl(Uri.parse(AppConfig.companyWeb), mode: LaunchMode.externalApplication),
+      ),
+      const SizedBox(height: 22),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: Text('Nuestras soluciones', style: Brand.title(19))),
+          const Text('Desliza', style: TextStyle(fontSize: 12, color: Brand.muted)),
+        ],
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 186,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: _solutions.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (context, i) => _solution(_solutions[i]),
+        ),
+      ),
+      const SizedBox(height: 22),
+      BrandCard(
+        radius: 22,
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('¿Por qué elegir EliteTrack?', style: Brand.title(19)),
+            const SizedBox(height: 14),
+            for (var i = 0; i < _reasons.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _reason(_reasons[i])),
+                  const SizedBox(width: 12),
+                  Expanded(child: _reason(_reasons[i + 1])),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 22),
+      _owlBanner(
+        title: '¿Necesitas ampliar o mejorar tu flota?',
+        text: 'Solicita una evaluación sin compromiso y diseñamos la solución para tu operación.',
+        button: 'Escríbenos por WhatsApp',
+        buttonIcon: BrandIcons.chat,
+        buttonColor: Brand.greenDark,
+        onTap: () => openWhatsApp('Hola EliteTrack, quiero una evaluación para mi flota.'),
+      ),
+    ],
+  );
+
+  Widget _owlBanner({
+    String? kicker,
+    required String title,
+    required String text,
+    required String button,
+    BrandIcons? buttonIcon,
+    required Color buttonColor,
+    required VoidCallback onTap,
+  }) => Container(
+    decoration: BoxDecoration(color: _owlBg, borderRadius: BorderRadius.circular(22)),
+    clipBehavior: Clip.antiAlias,
+    padding: const EdgeInsets.only(left: 16, top: 18),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (kicker != null) ...[
+                  Text(
+                    kicker,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .9,
+                      color: Brand.greenDark,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Text(title, style: Brand.title(17)),
+                const SizedBox(height: 8),
+                Text(
+                  text,
+                  style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF3E4D5C)),
+                ),
+                const SizedBox(height: 12),
+                Material(
+                  color: buttonColor,
+                  borderRadius: BorderRadius.circular(999),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (buttonIcon != null) ...[
+                            BrandIcon(buttonIcon, size: 16, color: Colors.white),
+                            const SizedBox(width: 8),
+                          ],
+                          Flexible(
+                            child: Text(
+                              button,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const Positioned(right: 6, bottom: 6, child: IgnorePointer(child: MapCredit())),
-        ]),
+        ),
+        const SizedBox(width: 4),
+        const _Owl(height: 150),
+      ],
+    ),
+  );
+
+  Widget _solution((BrandIcons, String, String) s) => SizedBox(
+    width: 168,
+    child: Material(
+      color: Brand.navy,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => openWhatsApp('Hola EliteTrack, quiero información sobre ${s.$2}.'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF163450),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                alignment: Alignment.center,
+                child: BrandIcon(s.$1, size: 20, color: Brand.green),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                s.$2,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Expanded(
+                child: Text(
+                  s.$3,
+                  style: const TextStyle(color: Color(0xFFC3D0DD), fontSize: 12, height: 1.4),
+                ),
+              ),
+              const Text(
+                'Consultar',
+                style: TextStyle(color: Brand.green, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _reason((BrandIcons, String, String) r) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      IconTile(r.$1, color: Brand.greenDark, background: Brand.greenTint),
+      const SizedBox(height: 6),
+      Text(r.$2, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      Text(r.$3, style: const TextStyle(fontSize: 12, height: 1.4, color: Brand.muted)),
+    ],
+  );
+}
+
+/// Búho animado. Se decodifica al tamaño que se muestra (no a 314 px) para
+/// usar poca memoria; la lista lo descarta (y deja de animarse) al salir de pantalla.
+class _Owl extends StatelessWidget {
+  final double height;
+  const _Owl({required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    // Bordes del GIF difuminados para que se funda con el fondo del banner.
+    return RepaintBoundary(
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback:
+            (rect) => const LinearGradient(
+              colors: [Colors.transparent, Colors.black],
+              stops: [0, .22],
+            ).createShader(rect),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback:
+              (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Colors.black],
+                stops: [0, .18],
+              ).createShader(rect),
+          child: Image.asset(
+            'assets/brand/buho.gif',
+            height: height,
+            cacheHeight: (height * dpr).round().clamp(1, 300),
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+          ),
+        ),
       ),
     );
   }

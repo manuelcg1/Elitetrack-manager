@@ -238,6 +238,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           right: 16,
           bottom: selected == null ? 24 : 250,
           child: Column(children: [
+            const SatelliteButton(),
+            const SizedBox(height: 12),
             if (_fleet.geofences.isNotEmpty) ...[
               GeofenceButton(onTap: () => showGeofenceSheet(context)),
               const SizedBox(height: 12),

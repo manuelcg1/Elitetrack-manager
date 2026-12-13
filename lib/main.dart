@@ -9,6 +9,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:elite_track/app_config.dart';
 import 'package:elite_track/firebase_options.dart';
 import 'package:elite_track/push_service.dart';
+import 'package:elite_track/widgets/fleet_map.dart';
 import 'package:elite_track/screens/start_screen.dart';
 import 'package:elite_track/theme/brand.dart';
 
@@ -21,6 +22,7 @@ void main() async {
   FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
   await initializeDateFormatting('es');
   await PushService.instance.init();
+  await MapStyle.load();
   LicenseRegistry.addLicense(() async* {
     for (final font in ['Inter', 'SpaceGrotesk']) {
       yield LicenseEntryWithLineBreaks(

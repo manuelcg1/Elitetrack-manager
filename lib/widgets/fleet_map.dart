@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:elite_track/app_config.dart';
@@ -15,28 +16,108 @@ const defaultCenter = LatLng(-12.0464, -77.0428);
 
 LatLng latLngOf(Position p) => LatLng(p.latitude, p.longitude);
 
-TileLayer brandTiles() => TileLayer(
-      urlTemplate: AppConfig.mapTiles,
-      userAgentPackageName: 'site.elitetrack.app',
-      maxZoom: 19,
+/// Vista del mapa base elegida por el usuario (se recuerda en el teléfono).
+class MapStyle {
+  MapStyle._();
+  static const _key = 'map_satellite';
+  static final satellite = ValueNotifier<bool>(false);
+
+  static Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    satellite.value = prefs.getBool(_key) ?? false;
+  }
+
+  static Future<void> toggle() async {
+    satellite.value = !satellite.value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, satellite.value);
+  }
+}
+
+/// Mapa base: calles (OpenStreetMap) o satelital con nombres de lugares.
+Widget brandTiles() => ValueListenableBuilder<bool>(
+      valueListenable: MapStyle.satellite,
+      builder: (context, satellite, _) => satellite
+          ? Stack(children: [
+              TileLayer(
+                key: const ValueKey('sat'),
+                urlTemplate: AppConfig.satelliteTiles,
+                userAgentPackageName: 'site.elitetrack.app',
+                maxNativeZoom: 18,
+                maxZoom: 19,
+              ),
+              TileLayer(
+                key: const ValueKey('sat-labels'),
+                urlTemplate: AppConfig.satelliteLabels,
+                userAgentPackageName: 'site.elitetrack.app',
+                maxNativeZoom: 18,
+                maxZoom: 19,
+              ),
+            ])
+          : TileLayer(
+              key: const ValueKey('osm'),
+              urlTemplate: AppConfig.mapTiles,
+              userAgentPackageName: 'site.elitetrack.app',
+              maxZoom: 19,
+            ),
     );
 
-/// Crédito del mapa base (obligatorio para OpenStreetMap).
+/// Crédito del mapa base (obligatorio para OpenStreetMap y Esri).
 class MapCredit extends StatelessWidget {
   const MapCredit({super.key});
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'),
-            mode: LaunchMode.externalApplication),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .85),
-            borderRadius: BorderRadius.circular(6),
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: MapStyle.satellite,
+        builder: (context, satellite, _) => GestureDetector(
+          onTap: () => launchUrl(
+              Uri.parse(satellite
+                  ? 'https://www.esri.com/en-us/legal/terms/full-master-agreement'
+                  : 'https://www.openstreetmap.org/copyright'),
+              mode: LaunchMode.externalApplication),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .85),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(satellite ? AppConfig.satelliteAttribution : AppConfig.mapAttribution,
+                style: const TextStyle(fontSize: 10, color: Brand.muted)),
           ),
-          child: const Text(AppConfig.mapAttribution,
-              style: TextStyle(fontSize: 10, color: Brand.muted)),
+        ),
+      );
+}
+
+/// Botón para cambiar entre mapa de calles y satelital.
+class SatelliteButton extends StatelessWidget {
+  final double size;
+  const SatelliteButton({super.key, this.size = 48});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: MapStyle.satellite,
+        builder: (context, satellite, _) => Tooltip(
+          message: satellite ? 'Ver mapa de calles' : 'Ver mapa satelital',
+          child: Container(
+            decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: Brand.shadow(.15)),
+            child: Material(
+              color: satellite ? Brand.navy : Colors.white,
+              shape: satellite
+                  ? const CircleBorder(side: BorderSide(color: Brand.green, width: 2))
+                  : const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: MapStyle.toggle,
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Center(
+                      child: BrandIcon(BrandIcons.globe,
+                          size: 20, color: satellite ? Brand.green : Brand.navy)),
+                ),
+              ),
+            ),
+          ),
         ),
       );
 }

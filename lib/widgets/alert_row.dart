@@ -28,21 +28,22 @@ class AlertRow extends StatelessWidget {
   final bool showDevice;
   final bool relativeTime;
 
-  const AlertRow(this.item, {super.key, this.showDevice = true, this.relativeTime = true});
+  /// Sin tarjeta propia (para ir dentro de otra tarjeta).
+  final bool flat;
+
+  const AlertRow(this.item,
+      {super.key, this.showDevice = true, this.relativeTime = true, this.flat = false});
 
   @override
   Widget build(BuildContext context) {
     final when = relativeTime ? ago(item.time) : whenLabel(item.time);
     final sub = [if (showDevice && item.subtitle.isNotEmpty) item.subtitle, when].join(' · ');
-    return BrandCard(
-      radius: 14,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: item.positionId != null
-          ? () => openAlertLocation(item)
-          : item.eventId == null
-              ? null
-              : () => openEventLocation(item.eventId!),
-      child: Row(children: [
+    final VoidCallback? onTap = item.positionId != null
+        ? () => openAlertLocation(item)
+        : item.eventId == null
+            ? null
+            : () => openEventLocation(item.eventId!);
+    final row = Row(children: [
         IconTile(alertIcon(item), color: item.level.color, background: item.level.tint),
         const SizedBox(width: 12),
         Expanded(
@@ -58,11 +59,23 @@ class AlertRow extends StatelessWidget {
                 style: const TextStyle(fontSize: 12, color: Brand.muted)),
           ]),
         ),
-        if (item.eventId != null) ...[
+        if (onTap != null) ...[
           const SizedBox(width: 6),
           const BrandIcon(BrandIcons.chevronRight, size: 18, color: Brand.muted),
         ],
-      ]),
+      ]);
+    if (flat) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: row),
+      );
+    }
+    return BrandCard(
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onTap,
+      child: row,
     );
   }
 }

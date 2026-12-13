@@ -181,6 +181,17 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/manual_abierto.png'));
   });
 
+  testWidgets('Pantalla inicio completa', skip: !const bool.fromEnvironment('PREVIEWS'), (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 2000 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(const Scaffold(body: DashboardScreen())));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await tester.pump();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/inicio_completo.png'));
+  });
+
   for (final entry in screens.entries) {
     testWidgets('Pantalla ${entry.key}', skip: !const bool.fromEnvironment('PREVIEWS'),
         (tester) async {

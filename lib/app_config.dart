@@ -1,7 +1,7 @@
 /// Configuración fija de la app EliteTrack.
 class AppConfig {
   /// Versión visible de la app; debe coincidir con pubspec.yaml (lo revisa una prueba).
-  static const version = '1.2.6';
+  static const version = '1.2.7';
 
   static const name = String.fromEnvironment(
     'APP_NAME',
@@ -35,11 +35,30 @@ class AppConfig {
     defaultValue: '© OpenStreetMap',
   );
 
+  /// Vista satelital (Esri World Imagery) y nombres de lugares encima.
+  static const satelliteTiles = String.fromEnvironment(
+    'SATELLITE_TILES',
+    defaultValue:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  );
+  static const satelliteLabels = String.fromEnvironment(
+    'SATELLITE_LABELS',
+    defaultValue:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  );
+  static const satelliteAttribution = String.fromEnvironment(
+    'SATELLITE_ATTRIBUTION',
+    defaultValue: 'Powered by Esri · Maxar, Earthstar Geographics',
+  );
+
   /// Contacto de soporte de EliteTrack (pantalla "Ayuda y soporte").
   static const supportPhone = '51957262087';
   static const supportPhoneLabel = '+51 957 262 087';
   static const supportEmail = 'contacto@elitetrack.site';
   static const supportWeb = 'https://app.elitetrack.site/';
+
+  /// Web de la empresa (Inicio: "Conoce más").
+  static const companyWeb = 'https://www.elitetrack.site/';
 
   static Uri get serverUri {
     final uri = Uri.parse(serverUrl);
