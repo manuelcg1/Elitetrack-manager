@@ -14,6 +14,14 @@ import 'package:elite_track/theme/brand.dart';
 /// Centro por defecto (Lima) cuando aún no hay posiciones.
 const defaultCenter = LatLng(-12.0464, -77.0428);
 
+/// Acercamiento máximo: más allá no hay cartografía y el mapa quedaría vacío.
+const mapMaxZoom = 19.0;
+
+/// Ejecuta [action] cuando el mapa terminó de abrirse. Mover la cámara dentro de
+/// onMapReady deja el mapa sin cartografía: flutter_map avisa después su tamaño
+/// con la cámara anterior y descarta las teselas recién pedidas.
+void afterMapReady(VoidCallback action) => Future<void>(action);
+
 LatLng latLngOf(Position p) => LatLng(p.latitude, p.longitude);
 
 /// Vista del mapa base elegida por el usuario (se recuerda en el teléfono).
@@ -43,7 +51,7 @@ Widget brandTiles() => ValueListenableBuilder<bool>(
               key: const ValueKey('osm'),
               urlTemplate: AppConfig.mapTiles,
               userAgentPackageName: 'site.elitetrack.app',
-              maxZoom: 19,
+              maxZoom: mapMaxZoom,
             ),
     );
 
@@ -65,7 +73,7 @@ List<TileLayer> hybridLayers() {
       tileProvider: provider(),
       userAgentPackageName: 'site.elitetrack.app',
       maxNativeZoom: 17,
-      maxZoom: 19,
+      maxZoom: mapMaxZoom,
     ),
     TileLayer(
       key: const ValueKey('hybrid-detail'),
@@ -74,7 +82,7 @@ List<TileLayer> hybridLayers() {
       tileProvider: provider(silent: true),
       userAgentPackageName: 'site.elitetrack.app',
       minZoom: 18,
-      maxZoom: 19,
+      maxZoom: mapMaxZoom,
     ),
     TileLayer(
       key: const ValueKey('hybrid-labels'),
@@ -85,7 +93,7 @@ List<TileLayer> hybridLayers() {
       tileDimension: 512,
       zoomOffset: -1,
       minZoom: 1,
-      maxZoom: 19,
+      maxZoom: mapMaxZoom,
     ),
   ];
 }

@@ -166,10 +166,12 @@ class _RouteScreenState extends State<RouteScreen> {
                   ? latLngOf(Fleet.instance.positions[widget.device.id]!)
                   : defaultCenter,
               initialZoom: 13,
-              onMapReady: () {
+              maxZoom: mapMaxZoom,
+              onMapReady: () => afterMapReady(() {
+                if (!mounted) return;
                 _mapReady = true;
                 _fit();
-              },
+              }),
             ),
             children: [
               brandTiles(),

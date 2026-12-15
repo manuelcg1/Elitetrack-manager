@@ -187,11 +187,13 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           options: MapOptions(
             initialCenter: defaultCenter,
             initialZoom: 11,
-            onMapReady: () {
+            maxZoom: mapMaxZoom,
+            onMapReady: () => afterMapReady(() {
+              if (!mounted) return;
               _mapReady = true;
               if (_fleet.loaded) _fitAll();
               _consumeFocus();
-            },
+            }),
             onTap: (_, _) => setState(() => _selected = null),
             onPositionChanged: (_, hasGesture) {
               if (hasGesture && _follow) setState(() => _follow = false);

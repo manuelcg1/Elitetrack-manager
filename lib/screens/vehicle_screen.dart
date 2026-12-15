@@ -112,7 +112,8 @@ class _VehicleScreenState extends State<VehicleScreen> {
               options: MapOptions(
                 initialCenter: p != null ? latLngOf(p) : defaultCenter,
                 initialZoom: 15,
-                onMapReady: () => _mapReady = true,
+                maxZoom: mapMaxZoom,
+                onMapReady: () => afterMapReady(() => _mapReady = true),
               ),
               children: [
                 brandTiles(),

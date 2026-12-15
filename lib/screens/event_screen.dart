@@ -31,7 +31,7 @@ class EventScreen extends StatelessWidget {
     return Scaffold(
       body: Stack(children: [
         FlutterMap(
-          options: MapOptions(initialCenter: point, initialZoom: 16),
+          options: MapOptions(initialCenter: point, initialZoom: 16, maxZoom: mapMaxZoom),
           children: [
             brandTiles(),
             MarkerLayer(markers: [
