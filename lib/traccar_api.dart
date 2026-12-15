@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -16,6 +17,31 @@ class ApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Lee un recorrido fuera del hilo de la pantalla, ordenado por hora y solo con
+/// lo que usa la app: varios días pueden traer decenas de miles de posiciones.
+List<Map<String, dynamic>> parseRoute(Uint8List body) {
+  const keys = ['id', 'deviceId', 'valid', 'fixTime', 'latitude', 'longitude', 'speed', 'course', 'address'];
+  const extra = ['motion', 'ignition', 'totalDistance'];
+  final rows = <(DateTime, Map<String, dynamic>)>[];
+  for (final e in jsonDecode(utf8.decode(body)) as List) {
+    final time = DateTime.tryParse(e['fixTime'] ?? '');
+    if (time == null) continue;
+    final attributes = (e['attributes'] as Map?) ?? const {};
+    rows.add((
+      time,
+      {
+        for (final k in keys) k: e[k],
+        'attributes': {
+          for (final k in extra)
+            if (attributes[k] != null) k: attributes[k],
+        },
+      }
+    ));
+  }
+  rows.sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final r in rows) r.$2];
 }
 
 /// Cliente de la API REST de Traccar.
@@ -237,13 +263,15 @@ class TraccarApi {
 
   /// Recorrido de un vehículo entre dos fechas.
   Future<List<Position>> route(int deviceId, DateTime from, DateTime to) async {
-    final data = await _getJson('api/positions', {
-      'deviceId': '$deviceId',
-      'from': from.toUtc().toIso8601String(),
-      'to': to.toUtc().toIso8601String(),
-    }) as List;
-    return data.map((e) => Position(e as Map<String, dynamic>)).toList()
-      ..sort((a, b) => (a.fixTime ?? DateTime(0)).compareTo(b.fixTime ?? DateTime(0)));
+    final response = await _send(() => _client.get(
+        _uri('api/positions', {
+          'deviceId': '$deviceId',
+          'from': from.toUtc().toIso8601String(),
+          'to': to.toUtc().toIso8601String(),
+        }),
+        headers: _headers()));
+    if (response.statusCode != 200) throw _error(response);
+    return (await compute(parseRoute, response.bodyBytes)).map(Position.new).toList();
   }
 
   /// Paradas del reporte del servidor (requiere el menú "reports").
@@ -254,21 +282,6 @@ class TraccarApi {
       'to': to.toUtc().toIso8601String(),
     }) as List;
     return data.map((e) => Stop.fromJson(e as Map<String, dynamic>)).toList();
-  }
-
-  /// Excel del reporte de paradas, tal como lo genera la web.
-  Future<List<int>> stopsExcel(int deviceId, DateTime from, DateTime to) async {
-    final uri = _uri('api/reports/stops/xlsx', {
-      'deviceId': '$deviceId',
-      'from': from.toUtc().toIso8601String(),
-      'to': to.toUtc().toIso8601String(),
-    });
-    final response = await _send(() => _client.get(uri, headers: {
-          ..._headers(),
-          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        }));
-    if (response.statusCode != 200) throw _error(response);
-    return response.bodyBytes;
   }
 
   /// Distancia (metros) y horas de motor del resumen del servidor (requiere "reports").

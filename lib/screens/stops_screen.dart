@@ -1,25 +1,24 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:elite_track/excel.dart';
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/format.dart';
-import 'package:elite_track/main.dart';
 import 'package:elite_track/models.dart';
+import 'package:elite_track/period.dart';
 import 'package:elite_track/screens/vehicles_screen.dart';
 import 'package:elite_track/theme/brand.dart';
 import 'package:elite_track/traccar_api.dart';
-import 'package:elite_track/widgets/day_chooser.dart';
+import 'package:elite_track/widgets/download_sheet.dart';
+import 'package:elite_track/widgets/period_chooser.dart';
 
-/// Reporte de paradas de un vehículo en un día.
+/// Reporte de paradas de un vehículo en un período.
 class StopsScreen extends StatefulWidget {
   final Device? device;
-  final DateTime? day;
-  const StopsScreen({super.key, this.device, this.day});
+  final Period? period;
+  const StopsScreen({super.key, this.device, this.period});
+
+  static const maxDays = 31;
 
   @override
   State<StopsScreen> createState() => _StopsScreenState();
@@ -28,10 +27,10 @@ class StopsScreen extends StatefulWidget {
 class _StopsScreenState extends State<StopsScreen> {
   final _fleet = Fleet.instance;
   Device? _device;
-  late DateTime _day = widget.day ?? DateTime.now();
+  late Period _period = widget.period ?? Period.today();
   List<Stop>? _stops;
   String? _error;
-  bool _exporting = false;
+  int _request = 0;
 
   @override
   void initState() {
@@ -43,51 +42,19 @@ class _StopsScreenState extends State<StopsScreen> {
   Future<void> _load() async {
     final device = _device;
     if (device == null) return;
+    final request = ++_request;
+    bool active() => mounted && request == _request;
     setState(() {
       _stops = null;
       _error = null;
     });
-    final (from, to) = dayRange(_day);
-    final api = TraccarApi.instance;
     try {
-      List<Stop> stops;
-      if (_fleet.canReports) {
-        try {
-          stops = await api.stops(device.id, from, to);
-        } on ApiException catch (e) {
-          if (!e.forbidden) rethrow;
-          stops = computeStops(await api.route(device.id, from, to));
-        }
-      } else {
-        stops = computeStops(await api.route(device.id, from, to));
-      }
-      if (mounted) setState(() => _stops = stops);
+      final stops = await loadStops(device.id, _period, active);
+      if (active()) setState(() => _stops = stops);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (active()) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'No se pudo cargar las paradas');
-    }
-  }
-
-  Future<void> _export() async {
-    final device = _device;
-    if (device == null) return;
-    setState(() => _exporting = true);
-    try {
-      final (from, to) = dayRange(_day);
-      final bytes = await TraccarApi.instance.stopsExcel(device.id, from, to);
-      final dir = await getTemporaryDirectory();
-      final name = 'Paradas ${device.name} ${DateFormat('yyyy-MM-dd').format(_day)}.xlsx'
-          .replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
-      final file = File('${dir.path}/$name');
-      await file.writeAsBytes(bytes);
-      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
-    } on ApiException catch (e) {
-      showMessage(e.message);
-    } catch (_) {
-      showMessage('No se pudo generar el Excel');
-    } finally {
-      if (mounted) setState(() => _exporting = false);
+      if (active()) setState(() => _error = 'No se pudo cargar las paradas');
     }
   }
 
@@ -107,6 +74,25 @@ class _StopsScreenState extends State<StopsScreen> {
         : stops.reduce((a, b) => a.duration >= b.duration ? a : b).duration;
     return Scaffold(
       appBar: AppBar(title: const Text('Paradas')),
+      bottomNavigationBar: _device == null || stops == null || stops.isEmpty
+          ? null
+          : ColoredBox(
+              color: Brand.bg,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: DownloadButton(
+                    label: 'Descargar paradas',
+                    report: 'Paradas',
+                    device: _device!.name,
+                    period: _period,
+                    contents: 'Incluye día, inicio, fin, duración y dirección de cada parada.',
+                    sheets: () => stopsReport(_device!.name, _period, stops),
+                  ),
+                ),
+              ),
+            ),
       body: _device == null
           ? const EmptyState(icon: BrandIcons.parking, title: 'Sin vehículos')
           : RefreshIndicator(
@@ -133,10 +119,11 @@ class _StopsScreenState extends State<StopsScreen> {
                     ]),
                   ),
                   const SizedBox(height: 12),
-                  DayChooser(
-                    day: _day,
-                    onChanged: (d) {
-                      setState(() => _day = d);
+                  PeriodChooser(
+                    period: _period,
+                    maxDays: StopsScreen.maxDays,
+                    onChanged: (p) {
+                      setState(() => _period = p);
                       _load();
                     },
                   ),
@@ -169,34 +156,23 @@ class _StopsScreenState extends State<StopsScreen> {
                     EmptyState(
                       icon: BrandIcons.parking,
                       title: 'Sin paradas',
-                      text: '${dayLabel(_day)}: el vehículo no se detuvo 5 minutos o más.',
+                      text: '${_period.longLabel}: no hay paradas registradas.',
                     )
-                  else ...[
-                    SectionLabel(dayLabel(_day)),
-                    for (var i = 0; i < stops.length; i++) ...[
-                      _row(i + 1, stops[i]),
-                      const SizedBox(height: 8),
-                    ],
-                  ],
-                  if (_fleet.canReports && (stops?.isNotEmpty ?? false)) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: _exporting ? null : _export,
-                        child: _exporting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2.2, color: Brand.green))
-                            : const Row(mainAxisSize: MainAxisSize.min, children: [
-                                BrandIcon(BrandIcons.download, size: 18, color: Brand.green, stroke: 2.2),
-                                SizedBox(width: 8),
-                                Text('Exportar a Excel'),
-                              ]),
+                  else
+                    for (final (day, list) in stopsByDay(stops)) ...[
+                      SectionLabel(
+                        dayLabel(day),
+                        trailing: Text(
+                            '${list.length} ${list.length == 1 ? 'parada' : 'paradas'} · '
+                            '${durationLabel(list.fold(Duration.zero, (sum, s) => sum + s.duration))}',
+                            style: const TextStyle(fontSize: 12, color: Brand.muted)),
                       ),
-                    ),
-                  ],
+                      for (var i = 0; i < list.length; i++) ...[
+                        _row(i + 1, list[i]),
+                        const SizedBox(height: 8),
+                      ],
+                      const SizedBox(height: 6),
+                    ],
                 ],
               ),
             ),
@@ -224,7 +200,9 @@ class _StopsScreenState extends State<StopsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
-                  child: Text('${timeOf(s.start)} – ${timeOf(s.end)}',
+                  child: Text(
+                      '${timeOf(s.start)} – '
+                      '${dayOf(s.end) == dayOf(s.start) ? timeOf(s.end) : dayTimeOf(s.end)}',
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                 ),
                 BrandPill(durationLabel(s.duration),

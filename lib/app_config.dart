@@ -1,7 +1,7 @@
 /// Configuración fija de la app EliteTrack.
 class AppConfig {
   /// Versión visible de la app; debe coincidir con pubspec.yaml (lo revisa una prueba).
-  static const version = '1.2.9';
+  static const version = '1.2.10';
 
   static const name = String.fromEnvironment(
     'APP_NAME',

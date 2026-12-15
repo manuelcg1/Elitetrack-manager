@@ -615,11 +615,3 @@ Duration movingTime(List<Position> route) {
   }
   return total;
 }
-
-/// Inicio y fin de un día (fin = ahora si es hoy).
-(DateTime, DateTime) dayRange(DateTime day) {
-  final from = DateTime(day.year, day.month, day.day);
-  final end = from.add(const Duration(days: 1));
-  final now = DateTime.now();
-  return (from, end.isAfter(now) ? now : end);
-}

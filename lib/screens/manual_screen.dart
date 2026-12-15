@@ -99,18 +99,19 @@ const _sections = [
     _P('Muestra el mapa con su posición, la dirección, la velocidad, los kilómetros recorridos hoy y si el motor está encendido. Tiene cuatro accesos:'),
     _Table([
       ('Seguir en vivo', 'Abre el mapa centrado en la unidad y la sigue mientras se mueve'),
-      ('Recorrido', 'Muestra la ruta de un día y permite reproducirla'),
+      ('Recorrido', 'Muestra la ruta del período que elijas y permite reproducirla'),
       ('Alertas', 'Lista las alertas de esa unidad'),
       ('Paradas', 'Lista dónde y cuánto tiempo se detuvo'),
     ]),
     _Sub('Recorrido'),
     _Steps([
-      'Elige el día (hoy, ayer o una fecha del calendario).',
+      'Elige Hoy, Ayer o **Elegir fechas y horas**: toca el primer día y el último (hasta 7 días) y ajusta la hora inicial y la final.',
       'La ruta aparece en el mapa con la distancia total y el tiempo en movimiento.',
-      'Pulsa reproducir para ver el trayecto. Cambia la velocidad entre x1, x4, x8 y x16 y arrastra la barra para ir a un momento.',
+      'Pulsa reproducir para ver el trayecto. Cambia la velocidad entre x1, x4, x8 y x16 (y x64 si elegiste varios días) y arrastra la barra para ir a un momento.',
+      'Pulsa **Descargar recorrido** para obtener un Excel con el resumen por día y el detalle de cada posición.',
     ]),
     _Sub('Paradas'),
-    _P('Elige el día y verás cada parada numerada en el mapa y en la lista, con su hora de inicio y fin y su duración, además del total detenido y la parada más larga. **Exportar a Excel** genera el archivo para compartirlo por WhatsApp o correo.'),
+    _P('Elige Hoy, Ayer o **Elegir fechas y horas** (hasta 31 días). Verás las paradas agrupadas por día, con su hora de inicio y fin y su duración, además del total detenido y la parada más larga. Para ver un solo día, toca dos veces la misma fecha. **Descargar paradas** genera un Excel: puedes guardarlo en la carpeta Descargas o compartirlo por WhatsApp o correo.'),
     _Sub('Apagado del motor'),
     _P('La tarjeta **Control del motor** aparece en el detalle solo si la plataforma tiene configurado un comando de apagado para esa unidad y tu usuario puede usarlo.'),
     _Steps([
@@ -141,8 +142,8 @@ const _sections = [
   _Section('Más: cuenta, ayuda y soporte', BrandIcons.grid, [
     _P('La pestaña **Más** muestra tu nombre, tu correo y tu tipo de cuenta, y estas opciones:'),
     _Table([
-      ('Recorridos', 'Ruta de un día de cualquier vehículo, con reproducción'),
-      ('Paradas', 'Dónde y cuánto se detuvo cada vehículo'),
+      ('Recorridos', 'Ruta de cualquier vehículo en las fechas que elijas, con reproducción y descarga'),
+      ('Paradas', 'Dónde y cuánto se detuvo cada vehículo, con descarga'),
       ('Alertas por vehículo', 'Cuántas alertas tuvo cada unidad'),
       ('Notificaciones y sonido', 'Prueba del sonido de las alertas'),
       ('Ayuda y soporte', 'WhatsApp, llamada, correo, web de EliteTrack y este manual'),

@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 final _time = DateFormat('HH:mm', 'es');
 final _dayTime = DateFormat("d MMM · HH:mm", 'es');
+final _shortDayTime = DateFormat('d MMM HH:mm', 'es');
 final _day = DateFormat("EEEE d 'de' MMMM", 'es');
 
 String timeOf(DateTime t) => _time.format(t);
@@ -20,6 +21,9 @@ String whenLabel(DateTime t) {
   if (day == today.subtract(const Duration(days: 1))) return 'Ayer ${_time.format(t)}';
   return _dayTime.format(t);
 }
+
+/// "11 dic 06:20": hora de otro día dentro de un período.
+String dayTimeOf(DateTime t) => _shortDayTime.format(t);
 
 String ago(DateTime? t) {
   if (t == null) return 'sin datos';

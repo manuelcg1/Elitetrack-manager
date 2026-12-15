@@ -3,34 +3,42 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:latlong2/latlong.dart';
 
+import 'package:elite_track/excel.dart';
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/format.dart';
 import 'package:elite_track/models.dart';
+import 'package:elite_track/period.dart';
 import 'package:elite_track/screens/stops_screen.dart';
 import 'package:elite_track/screens/vehicle_screen.dart';
 import 'package:elite_track/theme/brand.dart';
 import 'package:elite_track/traccar_api.dart';
-import 'package:elite_track/widgets/day_chooser.dart';
+import 'package:elite_track/widgets/download_sheet.dart';
 import 'package:elite_track/widgets/fleet_map.dart';
+import 'package:elite_track/widgets/period_chooser.dart';
 
-/// Recorrido histórico de un día, con reproducción y paradas.
+/// Recorrido histórico de un período, con reproducción y paradas.
 class RouteScreen extends StatefulWidget {
   final Device device;
-  final DateTime? day;
-  const RouteScreen({super.key, required this.device, this.day});
+  const RouteScreen({super.key, required this.device});
+
+  static const maxDays = 7;
 
   @override
   State<RouteScreen> createState() => _RouteScreenState();
 }
 
 class _RouteScreenState extends State<RouteScreen> {
-  static const _speeds = [1, 4, 8, 16];
+  /// x64 solo en varios días: a x16 una semana tardaría más de seis minutos.
+  List<int> get _speeds => _period.days > 1 ? const [1, 4, 8, 16, 64] : const [1, 4, 8, 16];
 
   final _map = MapController();
-  late DateTime _day = widget.day ?? DateTime.now();
+  Period _period = Period.today();
+  int _request = 0;
   List<Position> _route = [];
+  List<(int, LatLng)> _drawn = [];
   List<Stop> _stops = [];
   bool _loading = true;
   String? _error;
@@ -59,37 +67,39 @@ class _RouteScreenState extends State<RouteScreen> {
       _loading = true;
       _error = null;
     });
-    final (from, to) = dayRange(_day);
-    final api = TraccarApi.instance;
+    final request = ++_request;
+    bool active() => mounted && request == _request;
+    final period = _period;
     try {
-      final route = (await api.route(widget.device.id, from, to)).where((p) => p.valid).toList();
+      final route = await loadRoute(widget.device.id, period, active);
       var stops = <Stop>[];
-      if (Fleet.instance.canReports) {
+      if (active()) {
         try {
-          stops = await api.stops(widget.device.id, from, to);
+          stops = Fleet.instance.canReports
+              ? await loadStops(widget.device.id, period, active)
+              : computeStops(route);
         } catch (_) {
           stops = computeStops(route);
         }
-      } else {
-        stops = computeStops(route);
       }
-      if (!mounted) return;
+      if (!active()) return;
       setState(() {
         _route = route;
+        _drawn = drawnPoints(route);
         _stops = stops;
         _index = route.isEmpty ? 0 : route.length - 1;
         _loading = false;
       });
       _fit();
     } on ApiException catch (e) {
-      if (mounted) {
+      if (active()) {
         setState(() {
           _error = e.message;
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (active()) {
         setState(() {
           _error = 'No se pudo cargar el recorrido';
           _loading = false;
@@ -100,8 +110,8 @@ class _RouteScreenState extends State<RouteScreen> {
 
   void _fit() {
     if (!_mapReady || _route.isEmpty) return;
-    fitPoints(_map, _route.map(latLngOf).toList(),
-        padding: const EdgeInsets.fromLTRB(40, 130, 40, 330), maxZoom: 16);
+    fitPoints(_map, [for (final (_, p) in _drawn) p],
+        padding: const EdgeInsets.fromLTRB(40, 130, 40, 400), maxZoom: 16);
   }
 
   void _toggle() => _playing ? _pause() : _play();
@@ -138,7 +148,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final points = _route.map(latLngOf).toList();
+    final points = [for (final (_, p) in _drawn) p];
     final current = _route.isEmpty ? null : _route[_index];
     final status = current == null
         ? VehicleStatus.stopped
@@ -174,7 +184,11 @@ class _RouteScreenState extends State<RouteScreen> {
                   ),
                   if (_index > 0)
                     Polyline(
-                      points: points.sublist(0, _index + 1),
+                      points: [
+                        for (final (i, p) in _drawn)
+                          if (i < _index) p,
+                        latLngOf(_route[_index]),
+                      ],
                       strokeWidth: 5,
                       color: Brand.navy,
                       borderStrokeWidth: 1.5,
@@ -213,10 +227,14 @@ class _RouteScreenState extends State<RouteScreen> {
     return BottomPanel(
       padding: EdgeInsets.fromLTRB(18, 10, 18, 16 + bottom),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        DayChooser(
-          day: _day,
-          onChanged: (d) {
-            setState(() => _day = d);
+        PeriodChooser(
+          period: _period,
+          maxDays: RouteScreen.maxDays,
+          onChanged: (p) {
+            setState(() {
+              _period = p;
+              _speedIndex = 2;
+            });
             _load();
           },
         ),
@@ -226,7 +244,7 @@ class _RouteScreenState extends State<RouteScreen> {
         else if (!_loading && _route.length < 2)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Sin recorrido este día.',
+            child: Text('Sin recorrido en este período.',
                 style: TextStyle(fontSize: 14, color: Brand.muted, fontWeight: FontWeight.w600)),
           )
         else ...[
@@ -273,15 +291,24 @@ class _RouteScreenState extends State<RouteScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Row(children: [
-                    Text(start == null ? '' : timeOf(start), style: _small),
-                    const Spacer(),
-                    if (current?.fixTime != null)
-                      Text('${timeOf(current!.fixTime!)} · ${speedLabel(current.speedKmh)}',
-                          style: _small.copyWith(color: Brand.navy, fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    Text(end == null ? '' : timeOf(end), style: _small),
+                    Text(start == null ? '' : _edge(start), style: _small),
+                    Expanded(
+                      child: current?.fixTime == null
+                          ? const SizedBox()
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Text(
+                                    '${_period.days > 1 ? dayTimeOf(current!.fixTime!) : timeOf(current!.fixTime!)}'
+                                    ' · ${speedLabel(current.speedKmh)}',
+                                    style: _small.copyWith(color: Brand.navy, fontWeight: FontWeight.w700)),
+                              ),
+                            ),
+                    ),
+                    Text(end == null ? '' : _edge(end), style: _small),
                   ]),
                 ),
               ]),
@@ -326,14 +353,46 @@ class _RouteScreenState extends State<RouteScreen> {
                 background: Brand.bg,
                 size: 18,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => StopsScreen(device: widget.device, day: _day))),
+                    builder: (_) => StopsScreen(device: widget.device, period: _period))),
               ),
             ),
           ]),
+          if (_route.length > 1 && !_loading) ...[
+            const SizedBox(height: 12),
+            DownloadButton(
+              label: 'Descargar recorrido',
+              report: 'Recorrido',
+              device: widget.device.name,
+              period: _period,
+              contents: 'Incluye un resumen por día (distancia, tiempo en movimiento y paradas) '
+                  'y el detalle con fecha, hora, velocidad y ubicación.',
+              sheets: () => routeReport(widget.device.name, _period, _route, _stops),
+            ),
+          ],
         ],
       ]),
     );
   }
 
+  String _edge(DateTime t) => _period.days > 1 ? DateFormat('d MMM', 'es').format(t) : timeOf(t);
+
   static const _small = TextStyle(fontSize: 12, color: Brand.muted);
+}
+
+/// Puntos de la línea con su índice en el recorrido. En recorridos largos omite
+/// los que están a menos de 15 m del anterior (vehículo detenido).
+List<(int, LatLng)> drawnPoints(List<Position> route) {
+  const distance = Distance();
+  final result = <(int, LatLng)>[];
+  for (var i = 0; i < route.length; i++) {
+    final p = latLngOf(route[i]);
+    if (route.length > 2000 &&
+        result.isNotEmpty &&
+        i < route.length - 1 &&
+        distance(result.last.$2, p) < 15) {
+      continue;
+    }
+    result.add((i, p));
+  }
+  return result;
 }
