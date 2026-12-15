@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:elite_track/app_config.dart';
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/format.dart';
 import 'package:elite_track/models.dart';
@@ -136,8 +137,9 @@ class _VehicleScreenState extends State<VehicleScreen> {
               onTap: () => Navigator.of(context).maybePop(),
             ),
           ),
-          Positioned(right: 16, top: top + 8, child: const SatelliteButton(size: 44)),
-          Positioned(right: 10, top: 236 + top, child: const MapCredit()),
+          if (AppConfig.hybridEnabled)
+            Positioned(right: 16, top: top + 8, child: const HybridButton(size: 44)),
+          Positioned(right: 10, top: 226 + top, child: const MapCredit()),
           Positioned.fill(
             top: 262 + top,
             child: Container(

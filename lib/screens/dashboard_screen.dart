@@ -330,7 +330,8 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const Positioned(right: 6, bottom: 6, child: IgnorePointer(child: MapCredit())),
+            const Positioned(
+                right: 6, bottom: 6, child: IgnorePointer(child: MapCredit(maxWidth: 170))),
           ],
         ),
       ),

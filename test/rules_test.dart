@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:elite_track/widgets/fleet_map.dart';
 
 import 'dart:io';
 
@@ -119,5 +120,25 @@ void main() {
     await tester.tap(find.text(WhyEliteTrack.reasons.last.$2));
     await tester.pumpAndSettle();
     expect(find.text(WhyEliteTrack.reasons.last.$3), findsNothing);
+  });
+
+  test('El mapa híbrido pide la clave y no deja vacías las zonas rurales', () {
+    expect(AppConfig.hybridEnabled, AppConfig.esriKey.isNotEmpty);
+    final [base, detail, labels] = hybridLayers();
+    for (final layer in [base, detail, labels]) {
+      expect(layer.urlTemplate, contains('token={token}'));
+      expect(layer.tileProvider.headers['Referer'], AppConfig.esriReferrer);
+    }
+    expect(base.maxNativeZoom, 17);
+    expect(detail.minZoom, 18);
+    expect((labels.tileDimension, labels.zoomOffset), (512, -1));
+  });
+
+  test('Sin clave de Esri no se activa el híbrido guardado en el teléfono', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({'map_satellite': true});
+    await MapStyle.load();
+    expect(MapStyle.hybrid.value, AppConfig.hybridEnabled);
+    MapStyle.hybrid.value = false;
   });
 }

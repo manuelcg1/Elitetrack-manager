@@ -1,7 +1,7 @@
 /// Configuración fija de la app EliteTrack.
 class AppConfig {
   /// Versión visible de la app; debe coincidir con pubspec.yaml (lo revisa una prueba).
-  static const version = '1.2.8';
+  static const version = '1.2.9';
 
   static const name = String.fromEnvironment(
     'APP_NAME',
@@ -35,21 +35,25 @@ class AppConfig {
     defaultValue: '© OpenStreetMap',
   );
 
-  /// Vista satelital (Esri World Imagery) y nombres de lugares encima.
-  static const satelliteTiles = String.fromEnvironment(
-    'SATELLITE_TILES',
-    defaultValue:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  );
-  static const satelliteLabels = String.fromEnvironment(
-    'SATELLITE_LABELS',
-    defaultValue:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-  );
-  static const satelliteAttribution = String.fromEnvironment(
-    'SATELLITE_ATTRIBUTION',
-    defaultValue: 'Powered by Esri · Maxar, Earthstar Geographics',
-  );
+  /// Clave de ArcGIS Location Platform para el mapa híbrido. No se guarda en el
+  /// repositorio: se compila con --dart-define-from-file=../esri-clave.json.
+  /// Sin clave la app solo ofrece el mapa de calles.
+  static const esriKey = String.fromEnvironment('ESRI_KEY');
+  static const hybridEnabled = esriKey != '';
+
+  /// Dominio autorizado en la clave (campo "Referrers").
+  static const esriReferrer = 'https://app.elitetrack.site/';
+
+  /// Mapa híbrido: imagen satelital (256 px) con calles y nombres encima (512 px).
+  static const hybridImagery =
+      'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token={token}';
+  static const hybridLabels =
+      'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/labels/static/tile/{z}/{y}/{x}?language=es&token={token}';
+  static const hybridAttribution =
+      'Powered by Esri · Vantor, Earthstar Geographics, TomTom, Garmin, © OpenStreetMap';
+  static const hybridSources =
+      'Imágenes: Esri, Vantor, GeoEye, Earthstar Geographics, CNES/Airbus DS, USDA, USGS, AeroGRID, IGN y la comunidad de usuarios SIG.\n\n'
+      'Calles y nombres: Esri, TomTom, Garmin, FAO, NOAA, USGS, © colaboradores de OpenStreetMap y la comunidad de usuarios SIG.';
 
   /// Contacto de soporte de EliteTrack (pantalla "Ayuda y soporte").
   static const supportPhone = '51957262087';

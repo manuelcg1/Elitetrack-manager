@@ -20,40 +20,25 @@ LatLng latLngOf(Position p) => LatLng(p.latitude, p.longitude);
 class MapStyle {
   MapStyle._();
   static const _key = 'map_satellite';
-  static final satellite = ValueNotifier<bool>(false);
+  static final hybrid = ValueNotifier<bool>(false);
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    satellite.value = prefs.getBool(_key) ?? false;
+    hybrid.value = AppConfig.hybridEnabled && (prefs.getBool(_key) ?? false);
   }
 
   static Future<void> toggle() async {
-    satellite.value = !satellite.value;
+    hybrid.value = !hybrid.value;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_key, satellite.value);
+    await prefs.setBool(_key, hybrid.value);
   }
 }
 
-/// Mapa base: calles (OpenStreetMap) o satelital con nombres de lugares.
+/// Mapa base: calles (OpenStreetMap) o híbrido (satélite con calles y nombres).
 Widget brandTiles() => ValueListenableBuilder<bool>(
-      valueListenable: MapStyle.satellite,
-      builder: (context, satellite, _) => satellite
-          ? Stack(children: [
-              TileLayer(
-                key: const ValueKey('sat'),
-                urlTemplate: AppConfig.satelliteTiles,
-                userAgentPackageName: 'site.elitetrack.app',
-                maxNativeZoom: 18,
-                maxZoom: 19,
-              ),
-              TileLayer(
-                key: const ValueKey('sat-labels'),
-                urlTemplate: AppConfig.satelliteLabels,
-                userAgentPackageName: 'site.elitetrack.app',
-                maxNativeZoom: 18,
-                maxZoom: 19,
-              ),
-            ])
+      valueListenable: MapStyle.hybrid,
+      builder: (context, hybrid, _) => hybrid
+          ? Stack(children: hybridLayers())
           : TileLayer(
               key: const ValueKey('osm'),
               urlTemplate: AppConfig.mapTiles,
@@ -62,47 +47,106 @@ Widget brandTiles() => ValueListenableBuilder<bool>(
             ),
     );
 
+/// Capas del mapa híbrido. En zonas rurales Esri no tiene imagen más allá del
+/// nivel 17: la capa de base amplía esa imagen y la de detalle se pone encima
+/// solo donde existe, para que el mapa nunca quede vacío al acercarse.
+@visibleForTesting
+List<TileLayer> hybridLayers() {
+  const options = {'token': AppConfig.esriKey};
+  TileProvider provider({bool silent = false}) => NetworkTileProvider(
+        headers: {'Referer': AppConfig.esriReferrer},
+        silenceExceptions: silent,
+      );
+  return [
+    TileLayer(
+      key: const ValueKey('hybrid-base'),
+      urlTemplate: AppConfig.hybridImagery,
+      additionalOptions: options,
+      tileProvider: provider(),
+      userAgentPackageName: 'site.elitetrack.app',
+      maxNativeZoom: 17,
+      maxZoom: 19,
+    ),
+    TileLayer(
+      key: const ValueKey('hybrid-detail'),
+      urlTemplate: AppConfig.hybridImagery,
+      additionalOptions: options,
+      tileProvider: provider(silent: true),
+      userAgentPackageName: 'site.elitetrack.app',
+      minZoom: 18,
+      maxZoom: 19,
+    ),
+    TileLayer(
+      key: const ValueKey('hybrid-labels'),
+      urlTemplate: AppConfig.hybridLabels,
+      additionalOptions: options,
+      tileProvider: provider(),
+      userAgentPackageName: 'site.elitetrack.app',
+      tileDimension: 512,
+      zoomOffset: -1,
+      minZoom: 1,
+      maxZoom: 19,
+    ),
+  ];
+}
+
 /// Crédito del mapa base (obligatorio para OpenStreetMap y Esri).
 class MapCredit extends StatelessWidget {
-  const MapCredit({super.key});
+  final double maxWidth;
+  const MapCredit({super.key, this.maxWidth = 250});
+
+  void _open(BuildContext context, bool hybrid) {
+    if (!hybrid) {
+      launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'),
+          mode: LaunchMode.externalApplication);
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Powered by Esri'),
+        content: const Text(AppConfig.hybridSources),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar')),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        valueListenable: MapStyle.satellite,
-        builder: (context, satellite, _) => GestureDetector(
-          onTap: () => launchUrl(
-              Uri.parse(satellite
-                  ? 'https://www.esri.com/en-us/legal/terms/full-master-agreement'
-                  : 'https://www.openstreetmap.org/copyright'),
-              mode: LaunchMode.externalApplication),
+        valueListenable: MapStyle.hybrid,
+        builder: (context, hybrid, _) => GestureDetector(
+          onTap: () => _open(context, hybrid),
           child: Container(
+            constraints: BoxConstraints(maxWidth: maxWidth),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: .85),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: Text(satellite ? AppConfig.satelliteAttribution : AppConfig.mapAttribution,
-                style: const TextStyle(fontSize: 10, color: Brand.muted)),
+            child: Text(hybrid ? AppConfig.hybridAttribution : AppConfig.mapAttribution,
+                style: TextStyle(fontSize: hybrid ? 8.5 : 10, color: Brand.muted)),
           ),
         ),
       );
 }
 
-/// Botón para cambiar entre mapa de calles y satelital.
-class SatelliteButton extends StatelessWidget {
+/// Botón para cambiar entre mapa de calles e híbrido.
+class HybridButton extends StatelessWidget {
   final double size;
-  const SatelliteButton({super.key, this.size = 48});
+  const HybridButton({super.key, this.size = 48});
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        valueListenable: MapStyle.satellite,
-        builder: (context, satellite, _) => Tooltip(
-          message: satellite ? 'Ver mapa de calles' : 'Ver mapa satelital',
+        valueListenable: MapStyle.hybrid,
+        builder: (context, hybrid, _) => Tooltip(
+          message: hybrid ? 'Ver mapa de calles' : 'Ver mapa híbrido',
           child: Container(
             decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: Brand.shadow(.15)),
             child: Material(
-              color: satellite ? Brand.navy : Colors.white,
-              shape: satellite
+              color: hybrid ? Brand.navy : Colors.white,
+              shape: hybrid
                   ? const CircleBorder(side: BorderSide(color: Brand.green, width: 2))
                   : const CircleBorder(),
               child: InkWell(
@@ -113,7 +157,7 @@ class SatelliteButton extends StatelessWidget {
                   height: size,
                   child: Center(
                       child: BrandIcon(BrandIcons.globe,
-                          size: 20, color: satellite ? Brand.green : Brand.navy)),
+                          size: 20, color: hybrid ? Brand.green : Brand.navy)),
                 ),
               ),
             ),

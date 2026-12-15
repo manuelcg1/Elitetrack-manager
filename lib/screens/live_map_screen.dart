@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import 'package:elite_track/app_config.dart';
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/format.dart';
 import 'package:elite_track/models.dart';
@@ -238,8 +239,10 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           right: 16,
           bottom: selected == null ? 24 : 250,
           child: Column(children: [
-            const SatelliteButton(),
-            const SizedBox(height: 12),
+            if (AppConfig.hybridEnabled) ...[
+              const HybridButton(),
+              const SizedBox(height: 12),
+            ],
             if (_fleet.geofences.isNotEmpty) ...[
               GeofenceButton(onTap: () => showGeofenceSheet(context)),
               const SizedBox(height: 12),
