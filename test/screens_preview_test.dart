@@ -181,6 +181,21 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/manual_abierto.png'));
   });
 
+  testWidgets('Inicio construye lo de abajo solo al desplazarse', skip: !const bool.fromEnvironment('PREVIEWS'),
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(const Scaffold(body: DashboardScreen())));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('¿Necesitas ampliar o mejorar tu flota?', skipOffstage: false), findsNothing);
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('¿Necesitas ampliar o mejorar tu flota?'), findsOneWidget);
+  });
+
   testWidgets('Pantalla inicio completa', skip: !const bool.fromEnvironment('PREVIEWS'), (tester) async {
     tester.view.physicalSize = const Size(390 * 2, 2000 * 2);
     tester.view.devicePixelRatio = 2;
@@ -189,6 +204,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await tester.pump();
+    await tester.tap(find.text('Tiempo real'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('previews/inicio_completo.png'));
   });
 

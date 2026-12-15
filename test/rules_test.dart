@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'dart:io';
@@ -9,6 +10,7 @@ import 'package:elite_track/app_config.dart';
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/models.dart';
 import 'package:elite_track/push_service.dart';
+import 'package:elite_track/screens/dashboard_screen.dart';
 
 void main() {
   test('alarma solo coincide con los tipos elegidos', () {
@@ -101,5 +103,21 @@ void main() {
     final item = AlertItem.fromPush(r);
     expect(item.positionId, 55);
     expect(item.deviceId, 7);
+  });
+
+  testWidgets('cada motivo se abre y se cierra al tocarlo', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: WhyEliteTrack()))));
+    for (final r in WhyEliteTrack.reasons) {
+      expect(find.text(r.$3), findsNothing);
+      await tester.tap(find.text(r.$2));
+      await tester.pumpAndSettle();
+      expect(find.text(r.$3), findsOneWidget);
+    }
+    // Solo el último queda abierto; al tocarlo otra vez se cierra.
+    expect(find.text(WhyEliteTrack.reasons.first.$3), findsNothing);
+    await tester.tap(find.text(WhyEliteTrack.reasons.last.$2));
+    await tester.pumpAndSettle();
+    expect(find.text(WhyEliteTrack.reasons.last.$3), findsNothing);
   });
 }

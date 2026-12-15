@@ -71,7 +71,7 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: EdgeInsets.fromLTRB(16, top + 100, 16, 24),
+                padding: EdgeInsets.fromLTRB(16, top + 100, 16, 22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -110,13 +110,13 @@ class DashboardScreen extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 22),
-                    const EliteTrackSection(),
                   ],
                 ),
               ),
             ],
           ),
+          for (final section in EliteTrackSections.all)
+            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 22), child: section),
         ],
       ),
     );
@@ -345,11 +345,17 @@ Future<void> openWhatsApp(String text) => launchUrl(
 );
 
 /// Parte de Inicio que presenta a EliteTrack (contenido del brochure).
-/// Solo texto, íconos y un GIF liviano del búho (~1 MB, en el APK, sin
-/// descargas): la lista los construye cuando se desplaza hasta ellos, así que
-/// no retrasa la carga de los datos de la flota.
-class EliteTrackSection extends StatelessWidget {
-  const EliteTrackSection({super.key});
+/// Cada sección es un hijo directo de la lista de Inicio: la lista solo
+/// construye las que están en pantalla o cerca, y descarta las demás.
+class EliteTrackSections {
+  EliteTrackSections._();
+
+  static final all = <Widget>[
+    Builder(builder: (_) => _intro()),
+    Builder(builder: (_) => _solutionsRail()),
+    const WhyEliteTrack(),
+    Builder(builder: (_) => _contactBanner()),
+  ];
 
   static const _owlBg = Color(0xFFEBEBEB); // mismo gris que el fondo del GIF
 
@@ -365,29 +371,18 @@ class EliteTrackSection extends StatelessWidget {
     (BrandIcons.plug, 'Integración de equipos', '¿Ya tienes GPS? Los integramos a la plataforma.'),
   ];
 
-  static const _reasons = [
-    (BrandIcons.pulse, 'Tiempo real', 'Todas tus unidades a la vista.'),
-    (BrandIcons.monitor, 'Plataforma 24/7', 'Desde la computadora o el celular.'),
-    (BrandIcons.shield, 'Información confiable', 'Historial, recorridos, velocidad y eventos.'),
-    (BrandIcons.plug, 'Integración GPS', 'Integramos tus equipos propios.'),
-    (BrandIcons.headset, 'Soporte especializado', 'Atención personalizada y rápida.'),
-    (BrandIcons.bars, 'Escalabilidad', 'Para flotas pequeñas, medianas y grandes.'),
-  ];
+  static Widget _intro() => _owlBanner(
+    kicker: 'ELITETRACK',
+    title: 'Tu operación siempre conectada',
+    text: 'Más que monitorear vehículos, protegemos tu operación.',
+    button: 'Conoce más',
+    buttonColor: Brand.navy,
+    onTap: () => launchUrl(Uri.parse(AppConfig.companyWeb), mode: LaunchMode.externalApplication),
+  );
 
-  @override
-  Widget build(BuildContext context) => Column(
+  static Widget _solutionsRail() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _owlBanner(
-        kicker: 'ELITETRACK',
-        title: 'Tu operación siempre conectada',
-        text: 'Más que monitorear vehículos, protegemos tu operación.',
-        button: 'Conoce más',
-        buttonColor: Brand.navy,
-        onTap:
-            () => launchUrl(Uri.parse(AppConfig.companyWeb), mode: LaunchMode.externalApplication),
-      ),
-      const SizedBox(height: 22),
       Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -406,42 +401,19 @@ class EliteTrackSection extends StatelessWidget {
           itemBuilder: (context, i) => _solution(_solutions[i]),
         ),
       ),
-      const SizedBox(height: 22),
-      BrandCard(
-        radius: 22,
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('¿Por qué elegir EliteTrack?', style: Brand.title(19)),
-            const SizedBox(height: 14),
-            for (var i = 0; i < _reasons.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _reason(_reasons[i])),
-                  const SizedBox(width: 12),
-                  Expanded(child: _reason(_reasons[i + 1])),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-      const SizedBox(height: 22),
-      _owlBanner(
-        title: '¿Necesitas ampliar o mejorar tu flota?',
-        text: 'Solicita una evaluación sin compromiso y diseñamos la solución para tu operación.',
-        button: 'Escríbenos por WhatsApp',
-        buttonIcon: BrandIcons.chat,
-        buttonColor: Brand.greenDark,
-        onTap: () => openWhatsApp('Hola EliteTrack, quiero una evaluación para mi flota.'),
-      ),
     ],
   );
 
-  Widget _owlBanner({
+  static Widget _contactBanner() => _owlBanner(
+    title: '¿Necesitas ampliar o mejorar tu flota?',
+    text: 'Solicita una evaluación sin compromiso y diseñamos la solución para tu operación.',
+    button: 'Escríbenos por WhatsApp',
+    buttonIcon: BrandIcons.chat,
+    buttonColor: Brand.greenDark,
+    onTap: () => openWhatsApp('Hola EliteTrack, quiero una evaluación para mi flota.'),
+  );
+
+  static Widget _owlBanner({
     String? kicker,
     required String title,
     required String text,
@@ -521,7 +493,7 @@ class EliteTrackSection extends StatelessWidget {
     ),
   );
 
-  Widget _solution((BrandIcons, String, String) s) => SizedBox(
+  static Widget _solution((BrandIcons, String, String) s) => SizedBox(
     width: 168,
     child: Material(
       color: Brand.navy,
@@ -570,17 +542,97 @@ class EliteTrackSection extends StatelessWidget {
       ),
     ),
   );
+}
 
-  Widget _reason((BrandIcons, String, String) r) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      IconTile(r.$1, color: Brand.greenDark, background: Brand.greenTint),
-      const SizedBox(height: 6),
-      Text(r.$2, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 4),
-      Text(r.$3, style: const TextStyle(fontSize: 12, height: 1.4, color: Brand.muted)),
-    ],
+/// "¿Por qué elegir EliteTrack?": cada motivo se abre al tocarlo y muestra su
+/// información. Solo uno queda abierto a la vez.
+class WhyEliteTrack extends StatefulWidget {
+  const WhyEliteTrack({super.key});
+
+  static const reasons = [
+    (BrandIcons.pulse, 'Tiempo real', 'Todas tus unidades a la vista.'),
+    (BrandIcons.monitor, 'Plataforma 24/7', 'Desde la computadora o el celular.'),
+    (BrandIcons.shield, 'Información confiable', 'Historial, recorridos, velocidad y eventos.'),
+    (BrandIcons.plug, 'Integración GPS', 'Integramos tus equipos propios.'),
+    (BrandIcons.headset, 'Soporte especializado', 'Atención personalizada y rápida.'),
+    (BrandIcons.bars, 'Escalabilidad', 'Para flotas pequeñas, medianas y grandes.'),
+  ];
+
+  @override
+  State<WhyEliteTrack> createState() => _WhyEliteTrackState();
+}
+
+class _WhyEliteTrackState extends State<WhyEliteTrack> {
+  int? _open;
+
+  @override
+  Widget build(BuildContext context) => BrandCard(
+    radius: 22,
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('¿Por qué elegir EliteTrack?', style: Brand.title(19)),
+        const SizedBox(height: 8),
+        for (final (i, r) in WhyEliteTrack.reasons.indexed) ...[
+          if (i > 0) const Divider(height: 1, color: Brand.divider),
+          _item(i, r),
+        ],
+      ],
+    ),
   );
+
+  Widget _item(int i, (BrandIcons, String, String) r) {
+    final open = _open == i;
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => _open = open ? null : i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  IconTile(r.$1, color: Brand.greenDark, background: Brand.greenTint),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      r.$2,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: open ? -.25 : .25,
+                    duration: const Duration(milliseconds: 180),
+                    child: const BrandIcon(BrandIcons.chevronRight, size: 18, color: Brand.muted),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child:
+                    open
+                        ? Padding(
+                          padding: const EdgeInsets.only(left: 48, top: 6),
+                          child: Text(
+                            r.$3,
+                            style: const TextStyle(fontSize: 14, height: 1.4, color: Brand.muted),
+                          ),
+                        )
+                        : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Búho animado. Se decodifica al tamaño que se muestra (no a 314 px) para

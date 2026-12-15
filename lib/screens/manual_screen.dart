@@ -71,6 +71,7 @@ const _sections = [
       ('Más', 'Recorridos, paradas, notificaciones, ayuda y soporte, y cerrar sesión'),
     ]),
     _P('En **Inicio**, toca un estado (por ejemplo, Sin señal) para ver la lista de esos vehículos, o **Ver mapa en vivo** para ir al mapa.'),
+    _P('Más abajo están las soluciones de EliteTrack. En **¿Por qué elegir EliteTrack?**, toca cada punto para abrir o cerrar su información.'),
     _P('Los colores del estado de cada vehículo son los mismos en toda la app: verde en movimiento, azul oscuro detenido, gris sin señal y rojo con alerta.'),
   ]),
   _Section('Mapa en vivo y geocercas', BrandIcons.map, [
