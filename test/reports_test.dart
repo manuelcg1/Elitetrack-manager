@@ -94,7 +94,7 @@ Future<http.Response> _server(http.Request request) async {
 void _user({required bool reports}) => TraccarApi.instance.user = User({
       'id': 1,
       'administrator': false,
-      'menuKeys': ['map', 'vehicles', if (reports) 'reports'],
+      'menuKeys': ['map', 'vehicles', if (reports) ...['reports', 'reports.stops', 'reports.replay']],
     });
 
 Widget _app(Widget home) => MaterialApp(
@@ -288,4 +288,19 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
   }
+
+  test('Recorrido y Paradas siguen las pantallas del rol', () {
+    void role(List<String> keys) =>
+        TraccarApi.instance.user = User({'id': 1, 'administrator': false, 'menuKeys': keys});
+    final fleet = Fleet.instance;
+    role(['map', 'reports', 'reports.stops']);
+    expect((fleet.canStops, fleet.canRoute, fleet.canSummary), (true, false, false));
+    role(['map', 'reports', 'reports.replay', 'reports.summary']);
+    expect((fleet.canStops, fleet.canRoute, fleet.canSummary), (false, true, true));
+    // Pantalla marcada sin el módulo: el servidor tampoco la acepta.
+    role(['map', 'reports.stops']);
+    expect(fleet.canStops, isFalse);
+    TraccarApi.instance.user = User({'id': 1, 'administrator': true});
+    expect((fleet.canStops, fleet.canRoute), (true, true));
+  });
 }

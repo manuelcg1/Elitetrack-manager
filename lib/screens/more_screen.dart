@@ -106,13 +106,15 @@ class MoreScreen extends StatelessWidget {
           if (vehicles) ...[
             _group('REPORTES'),
             _menu([
-              _Item(BrandIcons.parking, 'Paradas', 'Dónde y cuánto se detuvo cada vehículo',
-                  () => _push(context, const StopsScreen())),
-              _Item(BrandIcons.route, 'Recorridos', 'Ruta de un día, con reproducción',
-                  () async {
-                final d = await pickDevice(context);
-                if (d != null && context.mounted) _push(context, RouteScreen(device: d));
-              }),
+              if (Fleet.instance.canStops)
+                _Item(BrandIcons.parking, 'Paradas', 'Dónde y cuánto se detuvo cada vehículo',
+                    () => _push(context, const StopsScreen())),
+              if (Fleet.instance.canRoute)
+                _Item(BrandIcons.route, 'Recorridos', 'Ruta de las fechas que elijas, con reproducción',
+                    () async {
+                  final d = await pickDevice(context);
+                  if (d != null && context.mounted) _push(context, RouteScreen(device: d));
+                }),
               _Item(BrandIcons.bell, 'Alertas por vehículo', 'Cuántas alertas tuvo cada unidad',
                   () => _push(context, const AlertsScreen())),
             ]),

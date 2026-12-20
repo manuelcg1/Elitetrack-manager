@@ -89,7 +89,7 @@ Future<List<Position>> loadRoute(int deviceId, Period period, bool Function() ac
 /// Paradas del período; sin el menú de reportes se calculan con las posiciones.
 Future<List<Stop>> loadStops(int deviceId, Period period, bool Function() active) async {
   final api = TraccarApi.instance;
-  var reports = Fleet.instance.canReports;
+  var reports = Fleet.instance.canStops;
   final parts = <List<Stop>>[];
   for (final (from, to) in period.chunks()) {
     if (!active()) break;

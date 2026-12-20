@@ -59,7 +59,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
     final from = DateTime(now.year, now.month, now.day);
     final api = TraccarApi.instance;
     try {
-      if (_fleet.canReports) {
+      if (_fleet.canSummary) {
         final s = await api.summary(widget.deviceId, from, now);
         if (!mounted) return;
         setState(() {
@@ -71,6 +71,10 @@ class _VehicleScreenState extends State<VehicleScreen> {
       }
     } catch (_) {
       // se calcula con las posiciones
+    }
+    if (!_fleet.canRoute) {
+      if (mounted) setState(() => _todayMeters = -1);
+      return;
     }
     try {
       final route = await api.route(widget.deviceId, from, now);
@@ -178,7 +182,11 @@ class _VehicleScreenState extends State<VehicleScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: StatBox(
-                        value: _todayMeters == null ? '…' : kmLabel(_todayMeters!),
+                        value: _todayMeters == null
+                            ? '…'
+                            : _todayMeters! < 0
+                                ? '–'
+                                : kmLabel(_todayMeters!),
                         label: 'Recorrido hoy',
                       ),
                     ),
@@ -200,12 +208,14 @@ class _VehicleScreenState extends State<VehicleScreen> {
                     children: [
                       _action(BrandIcons.navigation, 'Seguir en vivo',
                           dark: true, onTap: () => HomeNav.followOnMap(context, d.id)),
-                      _action(BrandIcons.route, 'Recorrido',
-                          onTap: () => _push(RouteScreen(device: d))),
+                      if (_fleet.canRoute)
+                        _action(BrandIcons.route, 'Recorrido',
+                            onTap: () => _push(RouteScreen(device: d))),
                       _action(BrandIcons.bell, 'Alertas',
                           badge: alerts.length, onTap: () => _push(AlertsScreen(device: d))),
-                      _action(BrandIcons.parking, 'Paradas',
-                          onTap: () => _push(StopsScreen(device: d))),
+                      if (_fleet.canStops)
+                        _action(BrandIcons.parking, 'Paradas',
+                            onTap: () => _push(StopsScreen(device: d))),
                     ],
                   ),
                   const SizedBox(height: 16),

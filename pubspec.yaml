@@ -1,7 +1,7 @@
 name: elite_track
 description: "EliteTrack - aplicativo de rastreo GPS"
 publish_to: "none"
-version: 1.2.11+15
+version: 1.2.12+16
 environment:
   sdk: ^3.7.2
 dependencies:

@@ -194,6 +194,13 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get canReports => _api.user?.hasMenu('reports') ?? false;
 
+  /// Pantallas de Reportes que el rol tiene marcadas en la plataforma. Un rol
+  /// sin pantallas marcadas las tiene todas (el servidor las completa).
+  bool _screen(String key) => canReports && (_api.user?.hasMenu('reports.$key') ?? false);
+  bool get canRoute => _screen('replay');
+  bool get canStops => _screen('stops');
+  bool get canSummary => _screen('summary');
+
   List<Device> get sortedDevices => devices.values.toList()
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 

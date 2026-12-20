@@ -399,14 +399,16 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                   .push(MaterialPageRoute(builder: (_) => VehicleScreen(deviceId: d.id))),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: PanelButton(
-              label: 'Recorrido',
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => RouteScreen(device: d))),
+          if (_fleet.canRoute) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: PanelButton(
+                label: 'Recorrido',
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => RouteScreen(device: d))),
+              ),
             ),
-          ),
+          ],
           const SizedBox(width: 8),
           Expanded(
             child: PanelButton(

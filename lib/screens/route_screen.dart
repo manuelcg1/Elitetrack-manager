@@ -75,7 +75,7 @@ class _RouteScreenState extends State<RouteScreen> {
       var stops = <Stop>[];
       if (active()) {
         try {
-          stops = Fleet.instance.canReports
+          stops = Fleet.instance.canStops
               ? await loadStops(widget.device.id, period, active)
               : computeStops(route);
         } catch (_) {
@@ -350,12 +350,14 @@ class _RouteScreenState extends State<RouteScreen> {
             Expanded(
               child: StatBox(
                 value: _stops.length == 1 ? '1 parada' : '${_stops.length} paradas',
-                label: 'Ver detalle',
-                labelColor: Brand.greenDark,
+                label: Fleet.instance.canStops ? 'Ver detalle' : 'Detenido',
+                labelColor: Fleet.instance.canStops ? Brand.greenDark : Brand.muted,
                 background: Brand.bg,
                 size: 18,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => StopsScreen(device: widget.device, period: _period))),
+                onTap: !Fleet.instance.canStops
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => StopsScreen(device: widget.device, period: _period))),
               ),
             ),
           ]),
