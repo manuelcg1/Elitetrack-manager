@@ -139,6 +139,19 @@ const _sections = [
     ]),
     _P('Si no te llegan avisos, revisa en los ajustes del teléfono que las notificaciones de EliteTrack estén permitidas y que la app no tenga restringido el uso de batería.'),
   ]),
+  _Section('Documentos de los vehículos', BrandIcons.book, [
+    _P('Aparece solo si tu rol tiene la pantalla **Documentos** del módulo Gestión. Es solo de consulta: los documentos se cargan y renuevan en la plataforma web.'),
+    _Bullets([
+      '**En el detalle de cada vehículo:** la tarjeta Documentos muestra cada tipo (SOAT, revisión técnica y otros) con su fecha y cuántos días faltan o hace cuánto venció.',
+      '**En Más › Documentos:** el total de vencidos, por vencer y vigentes. Toca uno para filtrar, busca una placa y toca un vehículo para ver sus documentos.',
+    ]),
+    _Table([
+      ('Vencido', 'Ya pasó la fecha de vencimiento'),
+      ('Por vencer', 'Vence en 30 días o menos'),
+      ('Vigente', 'Vence en más de 30 días o no vence'),
+      ('Falta cargar', 'La empresa aún no subió ese documento'),
+    ]),
+  ]),
   _Section('Más: cuenta, ayuda y soporte', BrandIcons.grid, [
     _P('La pestaña **Más** muestra tu nombre, tu correo y tu tipo de cuenta, y estas opciones:'),
     _Table([

@@ -14,6 +14,7 @@ import 'package:elite_track/screens/stops_screen.dart';
 import 'package:elite_track/theme/brand.dart';
 import 'package:elite_track/traccar_api.dart';
 import 'package:elite_track/widgets/alert_row.dart';
+import 'package:elite_track/widgets/document_widgets.dart';
 import 'package:elite_track/widgets/engine_control.dart';
 import 'package:elite_track/widgets/fleet_map.dart';
 
@@ -218,6 +219,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                             onTap: () => _push(StopsScreen(device: d))),
                     ],
                   ),
+                  if (_fleet.canDocuments) VehicleDocumentsCard(device: d),
                   const SizedBox(height: 16),
                   const SectionLabel('Última alerta'),
                   if (alerts.isEmpty)

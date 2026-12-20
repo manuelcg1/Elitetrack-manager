@@ -7,7 +7,9 @@ import 'package:elite_track/app_config.dart';
 import 'package:elite_track/fleet.dart';
 import 'package:elite_track/main.dart';
 import 'package:elite_track/push_service.dart';
+import 'package:elite_track/documents.dart';
 import 'package:elite_track/screens/alerts_screen.dart';
+import 'package:elite_track/screens/documents_screen.dart';
 import 'package:elite_track/screens/login_screen.dart';
 import 'package:elite_track/screens/manual_screen.dart';
 import 'package:elite_track/screens/route_screen.dart';
@@ -42,6 +44,7 @@ class MoreScreen extends StatelessWidget {
     if (confirmed != true) return;
     await PushService.instance.unregisterForUser();
     Fleet.instance.stop();
+    DocumentsStore.instance.clear();
     await TraccarApi.instance.logout();
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
@@ -117,6 +120,14 @@ class MoreScreen extends StatelessWidget {
                 }),
               _Item(BrandIcons.bell, 'Alertas por vehículo', 'Cuántas alertas tuvo cada unidad',
                   () => _push(context, const AlertsScreen())),
+            ]),
+          ],
+          if (Fleet.instance.canDocuments) ...[
+            _group('GESTIÓN'),
+            _menu([
+              _Item(BrandIcons.book, 'Documentos', 'Vencimientos de tus vehículos',
+                  () => _push(context, const DocumentsScreen()),
+                  trailing: const _DocsBadge()),
             ]),
           ],
           _group('CUENTA'),
@@ -199,6 +210,10 @@ class MoreScreen extends StatelessWidget {
                       style: const TextStyle(fontSize: 12, color: Brand.muted)),
                 ]),
               ),
+              if (item.trailing != null) ...[
+                item.trailing!,
+                const SizedBox(width: 6),
+              ],
               if (item.tag != null) ...[
                 BrandPill(item.tag!, color: Brand.greenDark, background: Brand.movingTint),
                 const SizedBox(width: 6),
@@ -216,7 +231,23 @@ class _Item {
   final String subtitle;
   final VoidCallback onTap;
   final String? tag;
-  _Item(this.icon, this.title, this.subtitle, this.onTap, {this.tag});
+  final Widget? trailing;
+  _Item(this.icon, this.title, this.subtitle, this.onTap, {this.tag, this.trailing});
+}
+
+/// Cuántos documentos están vencidos o por vencer.
+class _DocsBadge extends StatelessWidget {
+  const _DocsBadge();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<VehicleDoc>>(
+        future: DocumentsStore.instance.load(),
+        builder: (context, snap) {
+          final n = snap.hasData ? DocumentsStore.needingAttention(snap.data!) : 0;
+          if (n == 0) return const SizedBox.shrink();
+          return BrandPill('$n por atender', color: Brand.redText, background: Brand.redTint);
+        },
+      );
 }
 
 /// Estado de las notificaciones, prueba del sonido y token para soporte.

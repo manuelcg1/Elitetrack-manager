@@ -194,6 +194,15 @@ class TraccarApi {
 
   // ── Datos ──────────────────────────────────────────────
 
+  /// Una página de documentos de vehículos (módulo Gestión, /gestion/api).
+  Future<Map<String, dynamic>> documents({int from = 0, int limit = 100}) async {
+    final data = await _getJson('gestion/api/documentos', {
+      'limite': '$limit',
+      'desde': '$from',
+    });
+    return data as Map<String, dynamic>;
+  }
+
   Future<List<Device>> devices() async {
     final data = await _getJson('api/devices') as List;
     return data

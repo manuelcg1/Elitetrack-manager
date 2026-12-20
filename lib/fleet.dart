@@ -201,6 +201,10 @@ class Fleet extends ChangeNotifier with WidgetsBindingObserver {
   bool get canStops => _screen('stops');
   bool get canSummary => _screen('summary');
 
+  /// Documentos de los vehículos: pantalla Documentos del módulo Gestión.
+  bool get canDocuments =>
+      (_api.user?.hasMenu('gestion') ?? false) && (_api.user?.hasMenu('gestion.documentos') ?? false);
+
   List<Device> get sortedDevices => devices.values.toList()
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
