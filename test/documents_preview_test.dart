@@ -47,12 +47,12 @@ List<Map<String, dynamic>> _sample() {
           final x = e.value[i];
           final base = {'vehiculo_id': e.key.hashCode, 'placa': e.key, 'tipo': _types[i], 'tipo_nombre': _types[i]};
           if (x == null) return {...base, 'documento_id': null, 'situacion': 'FALTA'};
-          if (x == 'nv') return {...base, 'documento_id': 1, 'situacion': 'VIGENTE'};
+          if (x == 'nv') return {...base, 'documento_id': 1, 'mime': 'application/pdf', 'situacion': 'VIGENTE'};
           final d = x as int;
           final v = today.add(Duration(days: d));
           return {
             ...base,
-            'documento_id': 1,
+            'documento_id': 1, 'mime': i == 0 ? 'image/jpeg' : 'application/pdf',
             'vencimiento': '${v.year}-${v.month.toString().padLeft(2, '0')}-${v.day.toString().padLeft(2, '0')}',
             'dias_restantes': d,
             'situacion': d < 0 ? 'VENCIDO' : d <= 30 ? 'POR_VENCER' : 'VIGENTE',

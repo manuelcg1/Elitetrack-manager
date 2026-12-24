@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -193,6 +194,38 @@ class TraccarApi {
   }
 
   // ── Datos ──────────────────────────────────────────────
+
+  /// Baja el archivo de un documento a [target] sin cargarlo entero en memoria.
+  /// [onProgress] recibe de 0 a 1 cuando el servidor dice el tamaño.
+  Future<void> downloadDocument(int id, File target, {void Function(double)? onProgress}) async {
+    Future<http.StreamedResponse> open() => _client.send(
+        http.Request('GET', _uri('gestion/api/documentos/$id/archivo'))..headers.addAll({..._headers(), 'Accept': '*/*'}));
+    var response = await open();
+    if (response.statusCode == 401 && await restoreSession() != null) {
+      await response.stream.drain<void>();
+      response = await open();
+    }
+    if (response.statusCode != 200) {
+      throw _error(await http.Response.fromStream(response));
+    }
+    final part = File('${target.path}.part');
+    final sink = part.openWrite();
+    final total = response.contentLength ?? 0;
+    var received = 0;
+    try {
+      await for (final chunk in response.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (total > 0) onProgress?.call(received / total);
+      }
+      await sink.close();
+    } catch (_) {
+      await sink.close();
+      if (await part.exists()) await part.delete();
+      rethrow;
+    }
+    await part.rename(target.path);
+  }
 
   /// Una página de documentos de vehículos (módulo Gestión, /gestion/api).
   Future<Map<String, dynamic>> documents({int from = 0, int limit = 100}) async {

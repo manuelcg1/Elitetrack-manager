@@ -229,7 +229,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                       'en movimiento'),
                   _statusChip(VehicleStatus.stopped, _fleet.count(VehicleStatus.stopped),
                       _fleet.count(VehicleStatus.stopped) == 1 ? 'detenido' : 'detenidos'),
-                  _statusChip(VehicleStatus.offline, _fleet.count(VehicleStatus.offline), 'sin señal'),
+                  _statusChip(VehicleStatus.offline, _fleet.count(VehicleStatus.offline), 'conectando'),
                   if (_fleet.count(VehicleStatus.alert) > 0)
                     _statusChip(VehicleStatus.alert, _fleet.count(VehicleStatus.alert), 'con alerta'),
                 ]),

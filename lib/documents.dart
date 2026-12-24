@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:elite_track/models.dart';
 import 'package:elite_track/traccar_api.dart';
@@ -42,6 +45,22 @@ class VehicleDoc {
   DateTime? get expires => DateTime.tryParse((json['vencimiento'] as String?) ?? '');
   int? get daysLeft => (json['dias_restantes'] as num?)?.toInt();
   DocStatus get status => DocStatus.parse(json['situacion'] as String?);
+  String? get number => json['numero'] as String?;
+  String get mime => (json['mime'] as String?) ?? 'application/pdf';
+  bool get hasFile => documentId != null;
+  bool get isPdf => mime == 'application/pdf';
+
+  /// PDF, PNG, WEBP o JPG, como en la web.
+  String get extension => switch (mime) {
+        'application/pdf' => 'PDF',
+        'image/png' => 'PNG',
+        'image/webp' => 'WEBP',
+        _ => 'JPG',
+      };
+
+  /// Nombre al guardar o compartir: «CNJ-129 Revisión técnica.pdf».
+  String get fileName => '$plate $type.${extension.toLowerCase()}'
+      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '-');
 
   /// Texto del estado: cuántos días faltan o hace cuánto venció.
   String get statusText {
@@ -105,6 +124,30 @@ class DocumentsStore {
   void clear() {
     _loading = null;
     _loadedAt = null;
+    _deleteFiles();
+  }
+
+  /// Copia local de los archivos ya abiertos (se borra al cerrar sesión). El id
+  /// cambia con cada versión del documento, así que la copia no queda vieja.
+  static Future<Directory> filesDir() async {
+    final dir = Directory('${(await getTemporaryDirectory()).path}/documentos');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<void> _deleteFiles() async {
+    try {
+      final dir = Directory('${(await getTemporaryDirectory()).path}/documentos');
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {}
+  }
+
+  /// El archivo del documento: lo baja la primera vez y luego usa la copia.
+  Future<File> file(VehicleDoc doc, {void Function(double)? onProgress}) async {
+    final target = File('${(await filesDir()).path}/${doc.documentId}.${doc.extension.toLowerCase()}');
+    if (await target.exists() && await target.length() > 0) return target;
+    await TraccarApi.instance.downloadDocument(doc.documentId!, target, onProgress: onProgress);
+    return target;
   }
 
   Future<List<VehicleDoc>> _fetch() async {

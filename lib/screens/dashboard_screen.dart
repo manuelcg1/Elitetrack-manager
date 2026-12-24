@@ -156,7 +156,7 @@ class DashboardScreen extends StatelessWidget {
         Expanded(
           child: StatBox(
             value: v(offline),
-            label: 'Sin señal',
+            label: 'Conectando',
             size: 28,
             valueColor: Brand.muted,
             shadow: true,

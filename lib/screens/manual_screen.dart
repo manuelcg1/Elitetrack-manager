@@ -64,21 +64,21 @@ const _sections = [
   _Section('Inicio y navegación', BrandIcons.home, [
     _P('La barra inferior tiene cinco pestañas. La pestaña Alertas muestra un número rojo con las alertas del día.'),
     _Table([
-      ('Inicio', 'Resumen de la flota: vehículos en movimiento, detenidos y sin señal, y las alertas de hoy'),
+      ('Inicio', 'Resumen de la flota: vehículos en movimiento, detenidos y conectando, y las alertas de hoy'),
       ('Mapa', 'Todos los vehículos en tiempo real, con búsqueda, filtros y geocercas'),
       ('Vehículos', 'Lista de unidades con su estado; desde aquí se abre el detalle de cada una'),
       ('Alertas', 'Alertas generadas por las alertas configuradas en la plataforma'),
       ('Más', 'Recorridos, paradas, notificaciones, ayuda y soporte, y cerrar sesión'),
     ]),
-    _P('En **Inicio**, toca un estado (por ejemplo, Sin señal) para ver la lista de esos vehículos, o **Ver mapa en vivo** para ir al mapa.'),
+    _P('En **Inicio**, toca un estado (por ejemplo, Conectando) para ver la lista de esos vehículos, o **Ver mapa en vivo** para ir al mapa.'),
     _P('Más abajo están las soluciones de EliteTrack. En **¿Por qué elegir EliteTrack?**, toca cada punto para abrir o cerrar su información.'),
-    _P('Los colores del estado de cada vehículo son los mismos en toda la app: verde en movimiento, azul oscuro detenido, gris sin señal y rojo con alerta.'),
+    _P('Los colores del estado de cada vehículo son los mismos en toda la app: verde en movimiento, azul oscuro detenido, gris conectando y rojo con alerta.'),
   ]),
   _Section('Mapa en vivo y geocercas', BrandIcons.map, [
     _P('El mapa muestra cada vehículo en su última posición y los mueve solos a medida que llegan datos; no hace falta actualizar.'),
     _Bullets([
       '**Buscar:** escribe el nombre o la placa en la barra superior.',
-      '**Filtrar:** el botón de filtro muestra solo los vehículos en movimiento, detenidos, sin señal o con alerta. Las etiquetas debajo de la barra indican cuántos hay de cada estado.',
+      '**Filtrar:** el botón de filtro muestra solo los vehículos en movimiento, detenidos, conectando o con alerta. Las etiquetas debajo de la barra indican cuántos hay de cada estado.',
       '**Ver un vehículo:** tócalo en el mapa. Abajo aparece un panel con su estado, velocidad y dirección, y los botones Detalle, Recorrido y Alertas.',
       '**Ver toda la flota:** el botón de mira vuelve a encuadrar todos los vehículos.',
       '**Mapa híbrido:** el botón del globo cambia entre el mapa de calles y el híbrido, que muestra la imagen satelital con calles y nombres. También está en el mapa del detalle del vehículo, y la app recuerda tu elección.',
@@ -140,10 +140,11 @@ const _sections = [
     _P('Si no te llegan avisos, revisa en los ajustes del teléfono que las notificaciones de EliteTrack estén permitidas y que la app no tenga restringido el uso de batería.'),
   ]),
   _Section('Documentos de los vehículos', BrandIcons.book, [
-    _P('Aparece solo si tu rol tiene la pantalla **Documentos** del módulo Gestión. Es solo de consulta: los documentos se cargan y renuevan en la plataforma web.'),
+    _P('Aparece solo si tu rol tiene la pantalla **Documentos** del módulo Gestión. Los documentos se cargan y renuevan en la plataforma web.'),
     _Bullets([
       '**En el detalle de cada vehículo:** la tarjeta Documentos muestra cada tipo (SOAT, revisión técnica y otros) con su fecha y cuántos días faltan o hace cuánto venció.',
       '**En Más › Documentos:** el total de vencidos, por vencer y vigentes. Toca uno para filtrar, busca una placa y toca un vehículo para ver sus documentos.',
+      '**Ver, descargar o compartir:** toca un documento para abrirlo a pantalla completa (pellizca para acercar). **Descargar** lo guarda en la carpeta Descargas y **Compartir** lo envía por WhatsApp, correo u otra app. Los que faltan cargar no se pueden abrir.',
     ]),
     _Table([
       ('Vencido', 'Ya pasó la fecha de vencimiento'),
@@ -175,7 +176,7 @@ const _sections = [
   ]),
   _Section('Preguntas frecuentes', BrandIcons.help, [
     _P('**No veo un vehículo.** La app muestra solo las unidades asignadas a tu usuario. Pide a EliteTrack que te la asigne.'),
-    _P('**Un vehículo aparece «Sin señal».** El equipo GPS no envía datos hace un tiempo: puede estar sin cobertura o sin energía. La última posición sigue en el mapa.'),
+    _P('**Un vehículo aparece «Conectando».** El equipo GPS no envía datos hace un rato, por ejemplo en una zona sin cobertura, en un sótano o con el vehículo apagado mucho tiempo. No significa que esté malogrado: al recuperar la señal envía su posición y el estado se actualiza solo. Mientras tanto, la última posición sigue en el mapa.'),
     _P('**No me llegan los avisos.** Comprueba que las notificaciones estén permitidas, prueba el sonido en Más → Notificaciones y sonido y quita la restricción de batería de la app. Si sigue igual, escribe a soporte.'),
     _P('**Toqué una alerta y dice «Ubicación no disponible».** Esa alerta no tiene una posición guardada en el servidor.'),
     _P('**No aparece el botón de geocercas o el de apagado del motor.** Tu usuario no tiene geocercas asignadas, o la unidad no tiene un comando de apagado configurado para ti. Lo habilita EliteTrack desde la plataforma.'),

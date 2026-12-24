@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:elite_track/documents.dart';
 import 'package:elite_track/models.dart';
+import 'package:elite_track/screens/document_viewer_screen.dart';
 import 'package:elite_track/theme/brand.dart';
 
 /// Píldora del estado de un documento («Faltan 12 días», «Vencido hace 3 días»).
@@ -21,21 +22,40 @@ class DocRow extends StatelessWidget {
   const DocRow(this.doc, {super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.divider))),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(doc.type, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 3),
-              Text(doc.dateText, style: const TextStyle(fontSize: 12, color: Brand.muted)),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          DocStatusPill(doc),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.divider))),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(doc.type, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 3),
+            Text(doc.hasFile ? '${doc.dateText} · ${doc.extension}' : doc.dateText,
+                style: const TextStyle(fontSize: 12, color: Brand.muted)),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        DocStatusPill(doc),
+        const SizedBox(width: 8),
+        if (doc.hasFile)
+          const IconTile(BrandIcons.eye, size: 32, color: Brand.greenMid)
+        else
+          const SizedBox(width: 32),
+      ]),
+    );
+    if (!doc.hasFile) return row;
+    return Semantics(
+      button: true,
+      label: 'Ver ${doc.type}',
+      child: InkWell(
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => DocumentViewerScreen(doc: doc))),
+        child: row,
+      ),
+    );
+  }
 }
 
 /// Resumen corto: «1 vencido · 1 por vencer» o «Todo vigente».
@@ -116,7 +136,7 @@ class _VehicleDocumentsCardState extends State<VehicleDocumentsCard> {
                 const SizedBox(height: 8),
                 body,
                 const SizedBox(height: 6),
-                const Text('Solo consulta. Los documentos se cargan y renuevan en la plataforma web.',
+                const Text('Toca un documento para verlo, descargarlo o compartirlo. Se cargan y renuevan en la plataforma web.',
                     style: TextStyle(fontSize: 12, color: Brand.muted, height: 1.4)),
               ]),
             ),

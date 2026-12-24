@@ -108,7 +108,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
               _chip('En movimiento', VehicleStatus.moving,
                   _fleet.count(VehicleStatus.moving) + _fleet.count(VehicleStatus.alert)),
               _chip('Detenidos', VehicleStatus.stopped, _fleet.count(VehicleStatus.stopped)),
-              _chip('Sin señal', VehicleStatus.offline, _fleet.count(VehicleStatus.offline)),
+              _chip('Conectando', VehicleStatus.offline, _fleet.count(VehicleStatus.offline)),
               _chip('Con alerta', VehicleStatus.alert, _fleet.count(VehicleStatus.alert)),
             ],
           ),

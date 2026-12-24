@@ -15,7 +15,7 @@ import 'package:elite_track/traccar_api.dart';
 enum VehicleStatus {
   moving('En movimiento', Brand.moving, Brand.movingTint, Brand.greenDark),
   stopped('Detenido', Brand.navy, Brand.soft, Brand.navy),
-  offline('Sin señal', Brand.offline, Brand.offlineTint, Brand.muted),
+  offline('Conectando', Brand.offline, Brand.offlineTint, Brand.muted),
   alert('Con alerta', Brand.red, Brand.redTint, Brand.redText);
 
   final String label;
