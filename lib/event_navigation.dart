@@ -20,7 +20,7 @@ Future<void> openEventLocation(int eventId) async {
       return;
     }
     final position = await api.position(event.positionId);
-    if (position == null || !position.valid) {
+    if (position == null || !position.hasLocation) {
       _notice('No se encontró la posición de esta alerta.');
       return;
     }
@@ -56,7 +56,7 @@ Future<void> openPush(PushRecord record) async {
 Future<void> openAlertLocation(AlertItem item) async {
   try {
     final position = await TraccarApi.instance.position(item.positionId!);
-    if (position == null || !position.valid) {
+    if (position == null || !position.hasLocation) {
       _notice('No se encontró la posición de esta alerta.');
       return;
     }

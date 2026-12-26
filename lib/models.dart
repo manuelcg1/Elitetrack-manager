@@ -89,7 +89,15 @@ class Position {
   int get deviceId => (json['deviceId'] as num?)?.toInt() ?? 0;
   double get latitude => (json['latitude'] as num?)?.toDouble() ?? 0;
   double get longitude => (json['longitude'] as num?)?.toDouble() ?? 0;
-  bool get valid => json['valid'] != false && (latitude != 0 || longitude != 0);
+  /// Tiene coordenadas. Se muestra en el mapa aunque el GPS no haya fijado
+  /// la ubicación: entonces es la última conocida (así lo hace la web).
+  bool get hasLocation => latitude != 0 || longitude != 0;
+
+  /// El GPS fijó la ubicación al enviarla (Traccar: valid).
+  bool get gpsFix => json['valid'] != false;
+
+  /// Ubicación fijada por el GPS: la que sirve para trazar recorridos.
+  bool get valid => gpsFix && hasLocation;
 
   /// Traccar guarda la velocidad en nudos.
   double get speedKnots => (json['speed'] as num?)?.toDouble() ?? 0;

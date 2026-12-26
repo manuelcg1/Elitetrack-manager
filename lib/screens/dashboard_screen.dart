@@ -261,7 +261,7 @@ class DashboardScreen extends StatelessWidget {
     final markers = <Marker>[];
     for (final d in fleet.sortedDevices) {
       final p = fleet.positions[d.id];
-      if (p == null || !p.valid) continue;
+      if (p == null || !p.hasLocation) continue;
       markers.add(
         vehicleMarker(device: d, position: p, status: fleet.statusOf(d), showLabel: false),
       );

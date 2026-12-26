@@ -169,7 +169,9 @@ class _VehicleScreenState extends State<VehicleScreen> {
                             style: const TextStyle(fontSize: 13, color: Brand.muted),
                           ),
                           const SizedBox(height: 2),
-                          Text('Actualizado ${ago(p?.fixTime ?? d.lastUpdate)}',
+                          Text(
+                              'Actualizado ${ago(p?.fixTime ?? d.lastUpdate)}'
+                              '${p != null && !p.gpsFix ? ' · última ubicación conocida' : ''}',
                               style: const TextStyle(fontSize: 12, color: Brand.muted)),
                         ]),
                       ),

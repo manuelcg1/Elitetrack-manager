@@ -97,7 +97,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
   void _fitAll() {
     final points = [
       for (final d in _visible)
-        if (_fleet.positions[d.id]?.valid ?? false) latLngOf(_fleet.positions[d.id]!),
+        if (_fleet.positions[d.id]?.hasLocation ?? false) latLngOf(_fleet.positions[d.id]!),
     ];
     if (points.isEmpty) return;
     _fitted = true;
@@ -169,7 +169,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
     ];
     for (final d in ordered) {
       final p = _fleet.positions[d.id];
-      if (p == null || !p.valid) continue;
+      if (p == null || !p.hasLocation) continue;
       markers.add(vehicleMarker(
         device: d,
         position: p,
@@ -383,7 +383,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           const BrandIcon(BrandIcons.pin, size: 16, color: Brand.muted),
           const SizedBox(width: 6),
           Expanded(
-            child: Text('${p?.place ?? 'Sin posición'} · ${ago(p?.fixTime ?? d.lastUpdate)}',
+            child: Text(
+                '${p?.place ?? 'Sin posición'} · ${ago(p?.fixTime ?? d.lastUpdate)}'
+                '${p != null && !p.gpsFix ? ' · última ubicación conocida' : ''}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13, color: Brand.muted)),
